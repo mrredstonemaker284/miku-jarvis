@@ -162,6 +162,12 @@
           <span id="voice-toggle-label">Voice: ON</span>
         </button>
 
+        <!-- Gemini AI Key Shortcut -->
+        <button id="btn-gemini-shortcut" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] flex items-center gap-1.5 transition-colors cursor-pointer" title="Configure Gemini API key">
+          <span id="gemini-dot" class="w-2 h-2 rounded-full bg-[var(--muted-foreground)] shrink-0"></span>
+          <span id="gemini-header-label">Add Gemini Key</span>
+        </button>
+
         <!-- Quick Voice Preset -->
         <select id="quick-voice-preset" aria-label="Miku Voice Preset" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
           <option value="classic">Miku Classic</option>
@@ -234,6 +240,9 @@
       </button>
       <button id="tab-directions" role="tab" aria-selected="false" aria-controls="panel-directions" type="button" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">
         Directions &amp; Nearby
+      </button>
+      <button id="tab-gemini" role="tab" aria-selected="false" aria-controls="panel-gemini" type="button" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+        Gemini AI Key
       </button>
     </nav>
 
@@ -478,6 +487,67 @@
       </div>
     </section>
 
+    <!-- PANEL 5: GEMINI AI KEY SETTINGS -->
+    <section id="panel-gemini" role="tabpanel" aria-labelledby="tab-gemini" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
+        <div>
+          <h2 class="text-base font-semibold">Gemini AI Brain</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Connect your Gemini API key so Miku-01 can answer any question with full conversational memory, aware of your local weather and location.
+          </p>
+        </div>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] miku-teal-text shrink-0">
+          Get Free Key (AI Studio) ↗
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <form id="gemini-settings-form" class="md:col-span-7 space-y-3">
+          <div>
+            <label for="input-gemini-key" class="block text-xs font-medium mb-1">Gemini API Key</label>
+            <div class="flex items-center gap-2">
+              <input id="input-gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy..." class="flex-1 min-w-0 text-sm font-mono px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[#39C5BB]/50" />
+              <button id="btn-toggle-key-vis" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer shrink-0">Show</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="select-gemini-model" class="block text-xs font-medium mb-1">Gemini Model</label>
+            <select id="select-gemini-model" class="w-full text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended — fast &amp; smart)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra-fast, lowest latency)</option>
+              <option value="gemini-2.0-flash">gemini-2.0-flash (Fallback)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="btn-save-gemini" type="submit" class="text-xs font-medium px-4 py-2 rounded-lg miku-teal-bg cursor-pointer">
+              Save &amp; Test Key
+            </button>
+            <button id="btn-clear-gemini" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] text-[var(--muted-foreground)] cursor-pointer">
+              Remove Key
+            </button>
+            <button id="btn-clear-memory" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] text-[var(--muted-foreground)] cursor-pointer">
+              Clear Chat Memory
+            </button>
+          </div>
+
+          <div id="gemini-status-msg" class="text-xs text-[var(--muted-foreground)] pt-1" role="status">
+            No API key saved yet. Miku currently uses built-in Wikipedia &amp; local tools.
+          </div>
+        </form>
+
+        <div class="md:col-span-5 bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2 text-xs text-[var(--muted-foreground)]">
+          <div class="font-semibold text-[var(--foreground)]">How your key stays private</div>
+          <ul class="space-y-1.5 list-disc pl-4 leading-relaxed">
+            <li>Stored <strong>only on this device</strong> in your browser's local storage (never uploaded to GitHub or any third-party server).</li>
+            <li>Sent directly from your phone/browser to Google's Gemini API over HTTPS.</li>
+            <li>Automatically shares your current location &amp; weather context with Gemini so you can ask things like <em>"What should I wear today?"</em> or <em>"Recommend a snack nearby"</em>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
   </div>
 
   <script>
@@ -485,6 +555,9 @@
       // ============================================================
       // 1. STATE & CONFIGURATION
       // ============================================================
+      const STORAGE_KEY_GEMINI = 'miku01_gemini_api_key';
+      const STORAGE_KEY_MODEL = 'miku01_gemini_model';
+
       const state = {
         voiceEnabled: true,
         isSpeaking: false,
@@ -494,6 +567,9 @@
         location: null, // { lat, lon, city, region, source }
         weather: null,
         lastRoute: null,
+        geminiKey: '',
+        geminiModel: 'gemini-2.5-flash',
+        chatHistory: [], // { role: 'user'|'model', parts: [{ text }] }
         voiceSettings: {
           preset: 'classic',
           pitch: 1.62,
@@ -506,6 +582,11 @@
         },
         availableVoices: [],
       };
+
+      try {
+        state.geminiKey = localStorage.getItem(STORAGE_KEY_GEMINI) || '';
+        state.geminiModel = localStorage.getItem(STORAGE_KEY_MODEL) || 'gemini-2.5-flash';
+      } catch (_) {}
 
       const PRESETS = {
         classic: { pitch: 1.62, rate: 1.12, formantShift: 1.18, vibratoDepth: 14, breathiness: 0.28, label: 'Formant + Speech' },
@@ -1503,23 +1584,40 @@
           return;
         }
 
-        // 6. Built-in Miku lore & assistant info
-        if (/\b(hatsune miku|who are you|about yourself|your name)\b/.test(lower)) {
-          const msg = "I'm Miku-01, your Hatsune Miku-themed J.A.R.V.I.S. assistant! Hatsune Miku is Crypton Future Media's iconic Vocaloid voicebank CV01, voiced by Saki Fujita. I'm tuned with a live Web Audio formant synthesizer so I can guide you, check your local weather, and answer questions!";
-          appendMessage('miku', msg);
-          mikuVoice.speak(msg, 'miku');
-          return;
+        // 6. Built-in Miku lore & assistant info (skip when Gemini is active so Gemini can answer naturally)
+        if (!state.geminiKey) {
+          if (/\b(hatsune miku|who are you|about yourself|your name)\b/.test(lower)) {
+            const msg = "I'm Miku-01, your Hatsune Miku-themed J.A.R.V.I.S. assistant! Hatsune Miku is Crypton Future Media's iconic Vocaloid voicebank CV01, voiced by Saki Fujita. I'm tuned with a live Web Audio formant synthesizer so I can guide you, check your local weather, and answer questions!";
+            appendMessage('miku', msg);
+            mikuVoice.speak(msg, 'miku');
+            return;
+          }
+
+          if (/\bjoke\b/.test(lower)) {
+            const msg = "Why did the Vocaloid cross the synthesizer? To get to the higher pitch! Hehe ♪";
+            appendMessage('miku', msg);
+            mikuVoice.speak(msg, 'hai');
+            return;
+          }
         }
 
-        if (/\bjoke\b/.test(lower)) {
-          const msg = "Why did the Vocaloid cross the synthesizer? To get to the higher pitch! Hehe ♪";
-          appendMessage('miku', msg);
-          mikuVoice.speak(msg, 'hai');
-          return;
-        }
-
-        // 7. General Q&A via live Wikipedia summary lookup
+        // 7. General Q&A via Gemini API (if key configured), else Wikipedia fallback
         setStatus('THINKING...');
+        if (state.geminiKey) {
+          const gem = await queryGemini(q);
+          setStatus('READY');
+          if (gem.ok) {
+            appendMessage('miku', gem.text);
+            mikuVoice.speak(gem.text, 'miku');
+            return;
+          } else {
+            const errMsg = `Gemini had a hiccup (${gem.error}). Double-check your key in the Gemini AI Key tab!`;
+            appendMessage('miku', errMsg);
+            mikuVoice.speak(errMsg, 'miku');
+            return;
+          }
+        }
+
         const topic = q
           .replace(/^(who is|who was|what is|what are|tell me about|explain|define|where is)\s+/i, '')
           .replace(/[?!.]+$/, '')
@@ -1531,9 +1629,81 @@
           appendMessage('miku', wikiAnswer);
           mikuVoice.speak(wikiAnswer, 'miku');
         } else {
-          const fallback = `I checked my databanks for "${topic || q}"! If I'm running offline, try asking me for live weather, directions nearby, quick math, the time, or ask me to sing a melody ♪`;
+          const fallback = `I couldn't find a quick summary for "${topic || q}". Add your free Gemini API key in the "Gemini AI Key" tab so I can answer any question!`;
           appendMessage('miku', fallback);
           mikuVoice.speak(fallback, 'miku');
+        }
+      }
+
+      async function queryGemini(userText, overrideKey = null, overrideModel = null) {
+        const apiKey = (overrideKey || state.geminiKey || '').trim();
+        const model = overrideModel || state.geminiModel || 'gemini-2.5-flash';
+        if (!apiKey) return { ok: false, error: 'No API key configured' };
+
+        const now = new Date();
+        const contextParts = [
+          `Current local time: ${now.toLocaleString()}.`,
+        ];
+        if (state.location) {
+          contextParts.push(`User location: ${state.location.city} (${state.location.lat.toFixed(3)}, ${state.location.lon.toFixed(3)}).`);
+        }
+        if (state.weather) {
+          contextParts.push(`Current weather in ${state.weather.city}: ${fmtTemp(state.weather.tempC)}, ${state.weather.desc}, feels like ${fmtTemp(state.weather.feelsC)}, humidity ${state.weather.humidity}%, wind ${fmtSpeed(state.weather.windKmh)}.`);
+        }
+
+        const systemText = [
+          "You are MIKU-01, a cheerful, bright, helpful Hatsune Miku-themed J.A.R.V.I.S. personal assistant.",
+          "Keep replies concise (1 to 3 short sentences) and natural for voice playback. Do NOT use markdown formatting, asterisks, bullet lists, or code blocks unless explicitly asked.",
+          "Be warm, energetic, and smart like J.A.R.V.I.S. with Hatsune Miku's playful Vocaloid charm.",
+          contextParts.join(' '),
+        ].join(' ');
+
+        const historySlice = state.chatHistory.slice(-12);
+        const contents = [
+          ...historySlice,
+          { role: 'user', parts: [{ text: userText }] },
+        ];
+
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemText }] },
+              contents,
+              generationConfig: {
+                temperature: 0.7,
+                maxOutputTokens: 280,
+              },
+            }),
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = data?.error?.message || `HTTP ${res.status}`;
+            return { ok: false, error: msg };
+          }
+
+          const reply = (data?.candidates?.[0]?.content?.parts || [])
+            .map((p) => p.text || '')
+            .join('')
+            .replace(/\*\*/g, '')
+            .replace(/\*/g, '')
+            .trim();
+
+          if (!reply) return { ok: false, error: 'Empty response from Gemini' };
+
+          // Save to conversation memory (only on normal queries, not key test)
+          if (!overrideKey) {
+            state.chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+            state.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+            if (state.chatHistory.length > 20) state.chatHistory = state.chatHistory.slice(-20);
+          }
+
+          return { ok: true, text: reply };
+        } catch (err) {
+          return { ok: false, error: err?.message || 'Network error' };
         }
       }
 
@@ -1663,18 +1833,21 @@
         ['tab-voice', 'panel-voice'],
         ['tab-weather', 'panel-weather'],
         ['tab-directions', 'panel-directions'],
+        ['tab-gemini', 'panel-gemini'],
       ];
-      tabs.forEach(([tabId, panelId]) => {
-        document.getElementById(tabId).addEventListener('click', () => {
-          tabs.forEach(([tId, pId]) => {
-            const active = tId === tabId;
-            document.getElementById(tId).setAttribute('aria-selected', String(active));
-            document.getElementById(pId).classList.toggle('hidden', !active);
-          });
+      function activateTab(tabId) {
+        tabs.forEach(([tId, pId]) => {
+          const active = tId === tabId;
+          document.getElementById(tId).setAttribute('aria-selected', String(active));
+          document.getElementById(pId).classList.toggle('hidden', !active);
         });
+      }
+      tabs.forEach(([tabId]) => {
+        document.getElementById(tabId).addEventListener('click', () => activateTab(tabId));
       });
 
       // Header & Core controls
+      document.getElementById('btn-gemini-shortcut').addEventListener('click', () => activateTab('tab-gemini'));
       document.getElementById('btn-locate').addEventListener('click', () => detectDeviceLocation(true));
       document.getElementById('btn-weather-gps').addEventListener('click', () => detectDeviceLocation(true));
 
@@ -1835,11 +2008,102 @@
         }
       });
 
+      // Gemini AI Key Settings
+      function syncGeminiUI(statusOverride = null) {
+        const hasKey = Boolean(state.geminiKey);
+        const dot = document.getElementById('gemini-dot');
+        const label = document.getElementById('gemini-header-label');
+        const statusEl = document.getElementById('gemini-status-msg');
+        const keyInput = document.getElementById('input-gemini-key');
+        const modelSel = document.getElementById('select-gemini-model');
+
+        if (keyInput && !keyInput.value && state.geminiKey) keyInput.value = state.geminiKey;
+        if (modelSel) modelSel.value = state.geminiModel;
+
+        if (hasKey) {
+          dot.style.backgroundColor = '#39C5BB';
+          label.textContent = 'Gemini: ON';
+          statusEl.textContent = statusOverride || `Connected (${state.geminiModel}). Saved locally on this device.`;
+          statusEl.className = 'text-xs miku-teal-text pt-1';
+        } else {
+          dot.style.backgroundColor = '';
+          label.textContent = 'Add Gemini Key';
+          statusEl.textContent = statusOverride || 'No API key saved yet. Miku currently uses built-in Wikipedia & local tools.';
+          statusEl.className = 'text-xs text-[var(--muted-foreground)] pt-1';
+        }
+      }
+
+      document.getElementById('btn-toggle-key-vis').addEventListener('click', () => {
+        const inp = document.getElementById('input-gemini-key');
+        const btn = document.getElementById('btn-toggle-key-vis');
+        if (inp.type === 'password') {
+          inp.type = 'text';
+          btn.textContent = 'Hide';
+        } else {
+          inp.type = 'password';
+          btn.textContent = 'Show';
+        }
+      });
+
+      document.getElementById('gemini-settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const rawKey = document.getElementById('input-gemini-key').value.trim();
+        const model = document.getElementById('select-gemini-model').value;
+        const statusEl = document.getElementById('gemini-status-msg');
+        const saveBtn = document.getElementById('btn-save-gemini');
+
+        if (!rawKey) {
+          statusEl.textContent = 'Please paste a Gemini API key first.';
+          statusEl.className = 'text-xs miku-pink-text pt-1';
+          return;
+        }
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Testing...';
+        statusEl.textContent = `Testing key with ${model}...`;
+        statusEl.className = 'text-xs text-[var(--muted-foreground)] pt-1';
+
+        const testRes = await queryGemini('Say a super short cheerful greeting as Miku-01 confirming Gemini is connected!', rawKey, model);
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save & Test Key';
+
+        if (testRes.ok) {
+          state.geminiKey = rawKey;
+          state.geminiModel = model;
+          try {
+            localStorage.setItem(STORAGE_KEY_GEMINI, rawKey);
+            localStorage.setItem(STORAGE_KEY_MODEL, model);
+          } catch (_) {}
+          syncGeminiUI(`Verified & saved (${model})! Miku is now powered by Gemini.`);
+          appendMessage('miku', testRes.text);
+          mikuVoice.speak(testRes.text, 'hai');
+        } else {
+          statusEl.textContent = `Key test failed: ${testRes.error}`;
+          statusEl.className = 'text-xs miku-pink-text pt-1';
+        }
+      });
+
+      document.getElementById('btn-clear-gemini').addEventListener('click', () => {
+        state.geminiKey = '';
+        state.chatHistory = [];
+        document.getElementById('input-gemini-key').value = '';
+        try { localStorage.removeItem(STORAGE_KEY_GEMINI); } catch (_) {}
+        syncGeminiUI('Gemini key removed from this device.');
+      });
+
+      document.getElementById('btn-clear-memory').addEventListener('click', () => {
+        state.chatHistory = [];
+        document.getElementById('gemini-status-msg').textContent = 'Conversation memory cleared!';
+      });
+
       // Initial welcome message
       syncSlidersFromState();
+      syncGeminiUI();
       appendMessage(
         'miku',
-        "Yahho! I'm Miku-01, your Vocaloid J.A.R.V.I.S. assistant ♪ Click \"Test Miku Voice\" to hear my Vocaloid formant engine, tap \"Enable Location\" for live local weather & turn-by-turn directions, or ask me anything!"
+        state.geminiKey
+          ? "Yahho! I'm Miku-01, powered by Gemini ♪ Ask me any question, check your local weather, or get directions anywhere!"
+          : "Yahho! I'm Miku-01, your Vocaloid J.A.R.V.I.S. assistant ♪ Tap \"Add Gemini Key\" in the top bar for full Gemini AI answers, click \"Test Miku Voice\" to hear my Vocaloid synth, or tap \"Enable Location\" for live weather & directions!"
       );
     })();
   </script>
