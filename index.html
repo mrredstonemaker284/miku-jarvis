@@ -569,6 +569,7 @@
         lastRoute: null,
         geminiKey: '',
         geminiModel: 'gemini-2.5-flash',
+        serverProxyActive: false,
         chatHistory: [], // { role: 'user'|'model', parts: [{ text }] }
         voiceSettings: {
           preset: 'classic',
@@ -1585,7 +1586,8 @@
         }
 
         // 6. Built-in Miku lore & assistant info (skip when Gemini is active so Gemini can answer naturally)
-        if (!state.geminiKey) {
+        const hasGemini = state.serverProxyActive || Boolean(state.geminiKey);
+        if (!hasGemini) {
           if (/\b(hatsune miku|who are you|about yourself|your name)\b/.test(lower)) {
             const msg = "I'm Miku-01, your Hatsune Miku-themed J.A.R.V.I.S. assistant! Hatsune Miku is Crypton Future Media's iconic Vocaloid voicebank CV01, voiced by Saki Fujita. I'm tuned with a live Web Audio formant synthesizer so I can guide you, check your local weather, and answer questions!";
             appendMessage('miku', msg);
@@ -1601,9 +1603,9 @@
           }
         }
 
-        // 7. General Q&A via Gemini API (if key configured), else Wikipedia fallback
+        // 7. General Q&A via Gemini API (hidden server proxy or local key), else Wikipedia fallback
         setStatus('THINKING...');
-        if (state.geminiKey) {
+        if (hasGemini) {
           const gem = await queryGemini(q);
           setStatus('READY');
           if (gem.ok) {
@@ -1611,7 +1613,7 @@
             mikuVoice.speak(gem.text, 'miku');
             return;
           } else {
-            const errMsg = `Gemini had a hiccup (${gem.error}). Double-check your key in the Gemini AI Key tab!`;
+            const errMsg = `Gemini had a hiccup (${gem.error}). Please check the Gemini AI Key tab or server config!`;
             appendMessage('miku', errMsg);
             mikuVoice.speak(errMsg, 'miku');
             return;
@@ -1629,16 +1631,17 @@
           appendMessage('miku', wikiAnswer);
           mikuVoice.speak(wikiAnswer, 'miku');
         } else {
-          const fallback = `I couldn't find a quick summary for "${topic || q}". Add your free Gemini API key in the "Gemini AI Key" tab so I can answer any question!`;
+          const fallback = `I couldn't find a quick summary for "${topic || q}". Connect Gemini in the "Gemini AI Key" tab (or deploy with /api/chat) so I can answer any question!`;
           appendMessage('miku', fallback);
           mikuVoice.speak(fallback, 'miku');
         }
       }
 
       async function queryGemini(userText, overrideKey = null, overrideModel = null) {
+        const useServerProxy = !overrideKey && state.serverProxyActive;
         const apiKey = (overrideKey || state.geminiKey || '').trim();
         const model = overrideModel || state.geminiModel || 'gemini-2.5-flash';
-        if (!apiKey) return { ok: false, error: 'No API key configured' };
+        if (!useServerProxy && !apiKey) return { ok: false, error: 'No API key configured' };
 
         const now = new Date();
         const contextParts = [
@@ -1665,32 +1668,42 @@
         ];
 
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: systemText }] },
-              contents,
-              generationConfig: {
-                temperature: 0.7,
-                maxOutputTokens: 280,
-              },
-            }),
-          });
-
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            const msg = data?.error?.message || `HTTP ${res.status}`;
-            return { ok: false, error: msg };
+          let reply = '';
+          if (useServerProxy) {
+            const res = await fetch('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ systemText, contents, model }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) return { ok: false, error: data?.error || `HTTP ${res.status}` };
+            reply = (data.text || '').trim();
+          } else {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: systemText }] },
+                contents,
+                generationConfig: {
+                  temperature: 0.7,
+                  maxOutputTokens: 280,
+                },
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              const msg = data?.error?.message || `HTTP ${res.status}`;
+              return { ok: false, error: msg };
+            }
+            reply = (data?.candidates?.[0]?.content?.parts || [])
+              .map((p) => p.text || '')
+              .join('')
+              .replace(/\*\*/g, '')
+              .replace(/\*/g, '')
+              .trim();
           }
-
-          const reply = (data?.candidates?.[0]?.content?.parts || [])
-            .map((p) => p.text || '')
-            .join('')
-            .replace(/\*\*/g, '')
-            .replace(/\*/g, '')
-            .trim();
 
           if (!reply) return { ok: false, error: 'Empty response from Gemini' };
 
@@ -2010,6 +2023,7 @@
 
       // Gemini AI Key Settings
       function syncGeminiUI(statusOverride = null) {
+        const hasServer = state.serverProxyActive;
         const hasKey = Boolean(state.geminiKey);
         const dot = document.getElementById('gemini-dot');
         const label = document.getElementById('gemini-header-label');
@@ -2020,7 +2034,12 @@
         if (keyInput && !keyInput.value && state.geminiKey) keyInput.value = state.geminiKey;
         if (modelSel) modelSel.value = state.geminiModel;
 
-        if (hasKey) {
+        if (hasServer) {
+          dot.style.backgroundColor = '#39C5BB';
+          label.textContent = 'Gemini: Ready';
+          statusEl.textContent = statusOverride || `Connected via hidden server key (${state.geminiModel}). Works automatically on every phone — no key needed!`;
+          statusEl.className = 'text-xs miku-teal-text pt-1';
+        } else if (hasKey) {
           dot.style.backgroundColor = '#39C5BB';
           label.textContent = 'Gemini: ON';
           statusEl.textContent = statusOverride || `Connected (${state.geminiModel}). Saved locally on this device.`;
@@ -2031,6 +2050,19 @@
           statusEl.textContent = statusOverride || 'No API key saved yet. Miku currently uses built-in Wikipedia & local tools.';
           statusEl.className = 'text-xs text-[var(--muted-foreground)] pt-1';
         }
+      }
+
+      async function detectServerProxy() {
+        try {
+          const res = await fetch('/api/chat', { method: 'GET' });
+          if (!res.ok) return;
+          const data = await res.json().catch(() => null);
+          if (data && data.ok) {
+            state.serverProxyActive = true;
+            if (data.model) state.geminiModel = data.model;
+            syncGeminiUI();
+          }
+        } catch (_) {}
       }
 
       document.getElementById('btn-toggle-key-vis').addEventListener('click', () => {
@@ -2099,11 +2131,12 @@
       // Initial welcome message
       syncSlidersFromState();
       syncGeminiUI();
+      detectServerProxy();
       appendMessage(
         'miku',
         state.geminiKey
           ? "Yahho! I'm Miku-01, powered by Gemini ♪ Ask me any question, check your local weather, or get directions anywhere!"
-          : "Yahho! I'm Miku-01, your Vocaloid J.A.R.V.I.S. assistant ♪ Tap \"Add Gemini Key\" in the top bar for full Gemini AI answers, click \"Test Miku Voice\" to hear my Vocaloid synth, or tap \"Enable Location\" for live weather & directions!"
+          : "Yahho! I'm Miku-01, your Vocaloid J.A.R.V.I.S. assistant ♪ Ask me any question, click \"Test Miku Voice\" to hear my Vocaloid synth, or tap \"Enable Location\" for live weather & directions!"
       );
     })();
   </script>

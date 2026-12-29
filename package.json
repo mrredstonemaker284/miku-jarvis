@@ -1,0 +1,7 @@
+{
+  "name": "miku-jarvis",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MIKU-01 Vocaloid J.A.R.V.I.S. Assistant with hidden-key Gemini serverless proxy"
+}
