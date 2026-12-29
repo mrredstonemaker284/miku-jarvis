@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1214" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MIKU-01" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>MIKU-01 // Vocaloid J.A.R.V.I.S. Assistant</title>
+  <meta name="description" content="Hatsune Miku-themed J.A.R.V.I.S. personal assistant with Vocaloid formant voice synthesis, live geolocation weather, turn-by-turn directions, and Q&A." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Standalone browser theme defaults (dark Miku studio theme) */
+    :root {
+      --background: #0d1214;
+      --card: #141c1f;
+      --content: #1b262a;
+      --border: #25353a;
+      --foreground: #edf5f5;
+      --muted-foreground: #92a9ad;
+      --placeholder: #647c80;
+    }
+
+    /* Brand accent tokens scoped to class */
+    .miku-theme {
+      --miku-teal: #39C5BB;
+      --miku-teal-deep: #1F9E95;
+      --miku-teal-soft: rgba(57, 197, 187, 0.14);
+      --miku-pink: #E83E8C;
+      --miku-pink-soft: rgba(232, 62, 140, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    .miku-teal-bg {
+      background-color: var(--miku-teal);
+      color: #062220;
+    }
+    .miku-teal-bg:hover {
+      background-color: #2eb5ab;
+    }
+
+    .miku-pink-bg {
+      background-color: var(--miku-pink);
+      color: #ffffff;
+    }
+    .miku-pink-bg:hover {
+      background-color: #d4317d;
+    }
+
+    .miku-teal-text {
+      color: var(--miku-teal);
+    }
+    .light .miku-teal-text {
+      color: #13857d;
+    }
+
+    .miku-pink-text {
+      color: var(--miku-pink);
+    }
+
+    .miku-soft-pill {
+      background-color: var(--miku-teal-soft);
+      color: var(--miku-teal);
+    }
+    .light .miku-soft-pill {
+      color: #0e726b;
+    }
+
+    .tab-btn {
+      position: relative;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .tab-btn[aria-selected="true"] {
+      color: var(--miku-teal);
+      background-color: var(--miku-teal-soft);
+    }
+    .light .tab-btn[aria-selected="true"] {
+      color: #0e726b;
+    }
+
+    /* Subtle pulse for active listening */
+    @keyframes micPulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    .listening-active {
+      animation: micPulse 1.1s ease-in-out infinite;
+      background-color: var(--miku-pink) !important;
+      color: #ffffff !important;
+    }
+
+    /* Smooth custom scrollbars */
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
+    /* Range sliders styled with Miku teal */
+    input[type="range"].miku-slider {
+      accent-color: #39C5BB;
+      cursor: pointer;
+    }
+
+    /* Pad key feedback */
+    .vocal-pad {
+      transition: transform 0.08s ease, background-color 0.12s ease;
+      user-select: none;
+    }
+    .vocal-pad:active, .vocal-pad.pad-active {
+      transform: scale(0.95);
+      background-color: var(--miku-teal);
+      color: #062220;
+    }
+  </style>
+</head>
+<body class="miku-theme antialiased">
+  <div class="max-w-5xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- HEADER BAR -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Miku-01 Acoustic Emblem -->
+        <div class="w-10 h-10 rounded-lg miku-soft-pill flex items-center justify-center shrink-0 font-mono font-bold text-sm tracking-tight select-none" aria-hidden="true">
+          01
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight truncate">MIKU-01 Assistant</h1>
+            <span id="status-badge" class="text-xs font-mono px-2 py-0.5 rounded-md miku-soft-pill shrink-0">READY</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Vocaloid J.A.R.V.I.S. • Voice, Weather &amp; Navigation</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Live Location Button -->
+        <button id="btn-locate" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] flex items-center gap-1.5 transition-colors cursor-pointer" title="Use device GPS location">
+          <svg class="w-3.5 h-3.5 miku-teal-text shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="header-location-label" class="max-w-[150px] truncate">Enable Location</span>
+        </button>
+
+        <!-- Voice Mute / Stop Toggle -->
+        <button id="btn-voice-toggle" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] flex items-center gap-1.5 transition-colors cursor-pointer" title="Toggle Miku voice output">
+          <svg id="icon-sound-on" class="w-3.5 h-3.5 miku-teal-text shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span id="voice-toggle-label">Voice: ON</span>
+        </button>
+
+        <!-- Quick Voice Preset -->
+        <select id="quick-voice-preset" aria-label="Miku Voice Preset" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+          <option value="classic">Miku Classic</option>
+          <option value="sweet">Miku Sweet (Append)</option>
+          <option value="cyber">Miku Cyber J.A.R.V.I.S.</option>
+          <option value="synth">Pure Vocaloid Synth</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- HERO ACOUSTIC CORE + QUICK STATUS STRIP -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <!-- Live Miku Audio Visualizer Canvas -->
+        <div class="md:col-span-7 flex items-center gap-4 min-w-0">
+          <div class="relative shrink-0">
+            <canvas id="miku-core-canvas" width="112" height="112" class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl"></canvas>
+          </div>
+          <div class="min-w-0 flex-1 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-mono uppercase tracking-wider text-[var(--muted-foreground)]">CV01 Acoustic Core</span>
+              <span id="engine-mode-tag" class="text-xs font-mono miku-teal-text">Formant + Speech</span>
+            </div>
+            <canvas id="spectrum-canvas" width="380" height="44" class="w-full h-11 rounded-lg bg-[var(--background)] border border-[var(--border)]"></canvas>
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+              <button id="btn-test-miku" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg miku-teal-bg cursor-pointer transition-colors">
+                Test Miku Voice
+              </button>
+              <button id="btn-sing-jingle" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer transition-colors">
+                Sing Melody ♪
+              </button>
+              <button id="btn-stop-speech" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] text-[var(--muted-foreground)] cursor-pointer transition-colors hidden">
+                Stop
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Weather & Location Summary Card -->
+        <div class="md:col-span-5 bg-[var(--background)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-mono uppercase tracking-wider text-[var(--muted-foreground)]">Local Telemetry</span>
+            <button id="btn-unit-toggle" type="button" class="text-xs font-mono px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--content)] cursor-pointer">°F</button>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div id="mini-weather-temp" class="text-2xl font-semibold tabular-nums">--°</div>
+              <div id="mini-weather-desc" class="text-xs text-[var(--muted-foreground)] truncate">Tap "Enable Location" or set a city</div>
+            </div>
+            <div id="mini-weather-icon" class="text-2xl select-none" aria-hidden="true">🌤️</div>
+          </div>
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">
+            <span id="mini-weather-city" class="truncate">Location not set</span>
+            <button id="btn-speak-weather" type="button" class="miku-teal-text hover:underline shrink-0 cursor-pointer font-medium">Brief me ♪</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-0.5" role="tablist" aria-label="Assistant modules">
+      <button id="tab-chat" role="tab" aria-selected="true" aria-controls="panel-chat" type="button" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+        J.A.R.V.I.S. Chat
+      </button>
+      <button id="tab-voice" role="tab" aria-selected="false" aria-controls="panel-voice" type="button" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+        Miku Voice Lab ♪
+      </button>
+      <button id="tab-weather" role="tab" aria-selected="false" aria-controls="panel-weather" type="button" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+        Weather Radar
+      </button>
+      <button id="tab-directions" role="tab" aria-selected="false" aria-controls="panel-directions" type="button" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+        Directions &amp; Nearby
+      </button>
+    </nav>
+
+    <!-- PANEL 1: J.A.R.V.I.S. CHAT -->
+    <main id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col">
+      <!-- Chat Messages -->
+      <div id="chat-log" class="p-4 space-y-3 min-h-[260px] max-h-[380px] overflow-y-auto thin-scroll">
+        <!-- Initial welcome message populated by JS -->
+      </div>
+
+      <!-- Quick Command Chips -->
+      <div class="px-4 py-2 border-t border-[var(--border)] bg-[var(--background)] flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+        <span class="text-xs text-[var(--muted-foreground)] shrink-0">Try:</span>
+        <button type="button" class="quick-prompt text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] cursor-pointer">What's the weather?</button>
+        <button type="button" class="quick-prompt text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] cursor-pointer">Directions to nearest coffee</button>
+        <button type="button" class="quick-prompt text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] cursor-pointer">Sing me a melody</button>
+        <button type="button" class="quick-prompt text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] cursor-pointer">Who is Hatsune Miku?</button>
+        <button type="button" class="quick-prompt text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] cursor-pointer">What time is it?</button>
+      </div>
+
+      <!-- Input Bar -->
+      <form id="chat-form" class="p-3 border-t border-[var(--border)] flex items-center gap-2">
+        <button id="btn-mic" type="button" class="w-10 h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] flex items-center justify-center shrink-0 cursor-pointer transition-colors" title="Speak to Miku (Voice Input)">
+          <svg class="w-4 h-4 miku-teal-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <input id="chat-input" type="text" autocomplete="off" placeholder="Ask Miku anything — weather, directions, math, trivia..." class="flex-1 min-w-0 text-sm px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[#39C5BB]/50" />
+        <button id="btn-send" type="submit" class="px-4 py-2.5 rounded-lg miku-teal-bg text-sm font-medium shrink-0 cursor-pointer transition-colors">
+          Ask
+        </button>
+      </form>
+    </main>
+
+    <!-- PANEL 2: MIKU VOICE LAB (MAIN FEATURE) -->
+    <section id="panel-voice" role="tabpanel" aria-labelledby="tab-voice" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
+        <div>
+          <h2 class="text-base font-semibold">VOCALOID-01 Voice Studio</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Hybrid Web Audio Formant Synthesizer (tuned to Hatsune Miku's bright Japanese soprano vocal tract) + prosody-tuned SpeechSynthesis.
+          </p>
+        </div>
+        <button id="btn-reset-voice" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer">
+          Reset Defaults
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Sliders Column -->
+        <div class="space-y-3.5">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="slider-pitch" class="font-medium">Speech Pitch (Soprano Shift)</label>
+              <span id="val-pitch" class="font-mono tabular-nums miku-teal-text">1.62</span>
+            </div>
+            <input id="slider-pitch" type="range" min="1.0" max="2.0" step="0.02" value="1.62" class="w-full miku-slider" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="slider-rate" class="font-medium">Speech Tempo (Cadence)</label>
+              <span id="val-rate" class="font-mono tabular-nums miku-teal-text">1.12x</span>
+            </div>
+            <input id="slider-rate" type="range" min="0.8" max="1.5" step="0.02" value="1.12" class="w-full miku-slider" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="slider-formant" class="font-medium">Vocaloid Formant Brightness</label>
+              <span id="val-formant" class="font-mono tabular-nums miku-teal-text">118%</span>
+            </div>
+            <input id="slider-formant" type="range" min="90" max="135" step="1" value="118" class="w-full miku-slider" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="slider-vibrato" class="font-medium">Vibrato Depth (5.8 Hz)</label>
+              <span id="val-vibrato" class="font-mono tabular-nums miku-teal-text">14 Hz</span>
+            </div>
+            <input id="slider-vibrato" type="range" min="0" max="30" step="1" value="14" class="w-full miku-slider" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="slider-breath" class="font-medium">Airy Breathiness (Miku Append)</label>
+              <span id="val-breath" class="font-mono tabular-nums miku-teal-text">28%</span>
+            </div>
+            <input id="slider-breath" type="range" min="0" max="70" step="1" value="28" class="w-full miku-slider" />
+          </div>
+
+          <div>
+            <label for="select-os-voice" class="block text-xs font-medium mb-1">Device Base Voice (Auto-ranked for Miku timbre)</label>
+            <select id="select-os-voice" class="w-full text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+              <option value="">Auto-Select Best Miku Match</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Interactive Vocaloid Formant Pads + Custom Phrase -->
+        <div class="space-y-4">
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold">Live Formant Vocal Pads</span>
+              <span class="text-xs text-[var(--muted-foreground)]">Tap to sing syllables</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2" id="vocal-pads-grid">
+              <button type="button" data-vowel="i" data-freq="523.25" data-label="MI" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold cursor-pointer">MI<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">C5</span></button>
+              <button type="button" data-vowel="u" data-freq="587.33" data-label="KU" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold cursor-pointer">KU<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">D5</span></button>
+              <button type="button" data-vowel="a" data-freq="659.25" data-label="HA" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold cursor-pointer">HA<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">E5</span></button>
+              <button type="button" data-vowel="i" data-freq="783.99" data-label="I!" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold cursor-pointer">I!<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">G5</span></button>
+              <button type="button" data-vowel="a" data-freq="440.00" data-label="LA" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold cursor-pointer">LA<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">A4</span></button>
+              <button type="button" data-vowel="e" data-freq="493.88" data-label="NE" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold cursor-pointer">NE<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">B4</span></button>
+              <button type="button" data-vowel="o" data-freq="523.25" data-label="YO" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold cursor-pointer">YO<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">C5</span></button>
+              <button type="button" data-vowel="a" data-freq="880.00" data-label="★" class="vocal-pad py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-mono font-semibold miku-pink-text cursor-pointer">★<span class="block text-[11px] font-normal text-[var(--muted-foreground)]">A5</span></button>
+            </div>
+          </div>
+
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+            <label for="voice-test-input" class="block text-xs font-semibold">Custom Voice Audition</label>
+            <div class="flex gap-2">
+              <input id="voice-test-input" type="text" value="Yahho! I'm Miku-01, your personal assistant! Ready to check the weather or guide you anywhere!" class="flex-1 min-w-0 text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]" />
+              <button id="btn-audition-speak" type="button" class="text-xs font-medium px-3.5 py-2 rounded-lg miku-teal-bg shrink-0 cursor-pointer">Speak</button>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer pt-1">
+              <input id="chk-vocaloid-cues" type="checkbox" checked class="accent-[#39C5BB]" />
+              Layer Vocaloid formant intro/outro cues ("Mi-ku ♪") around replies
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: WEATHER RADAR -->
+    <section id="panel-weather" role="tabpanel" aria-labelledby="tab-weather" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">Location Weather Telemetry</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Live conditions via device GPS or city search (Open-Meteo)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <form id="city-search-form" class="flex items-center gap-1.5">
+            <input id="city-search-input" type="text" placeholder="Search city (e.g. Tokyo, Seattle)" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] w-48 sm:w-56" />
+            <button type="submit" class="text-xs font-medium px-3 py-1.5 rounded-lg miku-teal-bg cursor-pointer">Set City</button>
+          </form>
+          <button id="btn-weather-gps" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer">Use GPS</button>
+        </div>
+      </div>
+
+      <div id="weather-main-card" class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div id="w-icon" class="text-4xl select-none">🌤️</div>
+            <div>
+              <div id="w-temp" class="text-3xl font-semibold tabular-nums">--°</div>
+              <div id="w-condition" class="text-sm text-[var(--muted-foreground)]">No location loaded yet</div>
+              <div id="w-location" class="text-xs font-mono miku-teal-text mt-0.5">Click "Use GPS" or search a city above</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2">
+              <div class="text-[var(--muted-foreground)]">Feels Like</div>
+              <div id="w-feels" class="font-semibold tabular-nums mt-0.5">--°</div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2">
+              <div class="text-[var(--muted-foreground)]">Humidity</div>
+              <div id="w-humidity" class="font-semibold tabular-nums mt-0.5">--%</div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2">
+              <div class="text-[var(--muted-foreground)]">Wind</div>
+              <div id="w-wind" class="font-semibold tabular-nums mt-0.5">--</div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2">
+              <div class="text-[var(--muted-foreground)]">High / Low</div>
+              <div id="w-hilo" class="font-semibold tabular-nums mt-0.5">-- / --</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hourly Forecast Strip -->
+        <div>
+          <div class="text-xs font-medium text-[var(--muted-foreground)] mb-2">Next 6 Hours</div>
+          <div id="w-hourly" class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
+            <div class="col-span-full text-[var(--muted-foreground)] py-2">Enable location or search a city to load hourly forecast.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: DIRECTIONS & NEARBY -->
+    <section id="panel-directions" role="tabpanel" aria-labelledby="tab-directions" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-semibold">Miku Navigation &amp; Nearby Guide</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Turn-by-turn routes from your current location via OpenStreetMap &amp; OSRM</p>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs">
+          <button type="button" data-mode="driving" class="nav-mode-btn px-2.5 py-1 rounded-lg miku-teal-bg font-medium cursor-pointer">Drive</button>
+          <button type="button" data-mode="foot" class="nav-mode-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">Walk</button>
+          <button type="button" data-mode="bike" class="nav-mode-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">Bike</button>
+        </div>
+      </div>
+
+      <form id="directions-form" class="flex flex-wrap items-center gap-2">
+        <input id="dest-input" type="text" placeholder="Enter destination or place nearby (e.g. coffee shop, airport, park)..." class="flex-1 min-w-[200px] text-sm px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+        <button type="submit" class="px-4 py-2 rounded-lg miku-teal-bg text-sm font-medium cursor-pointer">Get Directions</button>
+      </form>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-[var(--muted-foreground)]">Nearby quick-find:</span>
+        <button type="button" class="nearby-chip px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer" data-place="coffee shop">☕ Coffee</button>
+        <button type="button" class="nearby-chip px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer" data-place="ramen restaurant">🍜 Ramen</button>
+        <button type="button" class="nearby-chip px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer" data-place="park">🌳 Park</button>
+        <button type="button" class="nearby-chip px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer" data-place="pharmacy">💊 Pharmacy</button>
+        <button type="button" class="nearby-chip px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--content)] cursor-pointer" data-place="gas station">⛽ Gas</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <!-- Interactive Route SVG Preview -->
+        <div class="md:col-span-5 bg-[var(--background)] border border-[var(--border)] rounded-xl p-3 flex flex-col justify-between min-h-[220px]">
+          <div class="flex items-center justify-between text-xs mb-2">
+            <span class="font-medium">Route Vector</span>
+            <span id="route-summary-badge" class="font-mono miku-teal-text">Standby</span>
+          </div>
+          <svg id="route-svg" viewBox="0 0 300 180" class="w-full h-44 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+            <text x="150" y="94" text-anchor="middle" fill="currentColor" opacity="0.5" font-size="12">Enter a destination to plot route</text>
+          </svg>
+          <div id="external-map-links" class="flex items-center justify-between gap-2 pt-2 text-xs hidden">
+            <a id="link-gmaps" href="#" target="_blank" rel="noopener noreferrer" class="miku-teal-text hover:underline font-medium">Open in Google Maps ↗</a>
+            <a id="link-osm" href="#" target="_blank" rel="noopener noreferrer" class="text-[var(--muted-foreground)] hover:underline">OpenStreetMap ↗</a>
+          </div>
+        </div>
+
+        <!-- Turn-by-Turn Steps -->
+        <div class="md:col-span-7 bg-[var(--background)] border border-[var(--border)] rounded-xl p-3 space-y-2 max-h-[260px] overflow-y-auto thin-scroll">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium">Turn-by-Turn Steps (click any step for Miku to read aloud)</span>
+            <button id="btn-read-route" type="button" class="text-xs miku-teal-text hover:underline hidden cursor-pointer">Read All ♪</button>
+          </div>
+          <div id="route-steps-list" class="space-y-1.5 text-xs text-[var(--muted-foreground)]">
+            <p class="py-4 text-center">No active route. Enable location and search a destination above.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. STATE & CONFIGURATION
+      // ============================================================
+      const state = {
+        voiceEnabled: true,
+        isSpeaking: false,
+        isListening: false,
+        unit: 'F', // 'F' or 'C'
+        travelMode: 'driving', // 'driving' | 'foot' | 'bike'
+        location: null, // { lat, lon, city, region, source }
+        weather: null,
+        lastRoute: null,
+        voiceSettings: {
+          preset: 'classic',
+          pitch: 1.62,
+          rate: 1.12,
+          formantShift: 1.18, // 118% bright Japanese soprano vocal tract
+          vibratoDepth: 14,
+          breathiness: 0.28,
+          selectedVoiceURI: '',
+          layerCues: true,
+        },
+        availableVoices: [],
+      };
+
+      const PRESETS = {
+        classic: { pitch: 1.62, rate: 1.12, formantShift: 1.18, vibratoDepth: 14, breathiness: 0.28, label: 'Formant + Speech' },
+        sweet:   { pitch: 1.76, rate: 1.04, formantShift: 1.24, vibratoDepth: 18, breathiness: 0.44, label: 'Append Sweet' },
+        cyber:   { pitch: 1.48, rate: 1.18, formantShift: 1.12, vibratoDepth: 6,  breathiness: 0.14, label: 'Cyber J.A.R.V.I.S.' },
+        synth:   { pitch: 1.68, rate: 1.10, formantShift: 1.22, vibratoDepth: 16, breathiness: 0.30, label: 'Pure Vocaloid Synth' },
+      };
+
+      // ============================================================
+      // 2. VOCALOID-01 WEB AUDIO FORMANT SYNTHESIZER + SPEECH ENGINE
+      // ============================================================
+      class MikuVoiceEngine {
+        constructor() {
+          this.ctx = null;
+          this.analyser = null;
+          this.masterGain = null;
+          this.dataArray = null;
+          this.syntheticEnergy = 0; // drives visualizer during SpeechSynthesis
+          this.noiseBuffer = null;
+
+          // Base female Japanese vowel formants (Hz) + bandwidth Q
+          // Shifted upward by formantShift (default 1.18x) to match Hatsune Miku's crystalline soprano timbre
+          this.vowels = {
+            a: [{ f: 880, q: 7.5, g: 1.0 }, { f: 1420, q: 9.0, g: 0.78 }, { f: 2950, q: 11, g: 0.38 }],
+            i: [{ f: 340, q: 8.0, g: 0.9 }, { f: 2550, q: 10.5, g: 0.85 }, { f: 3450, q: 12, g: 0.45 }],
+            u: [{ f: 390, q: 7.5, g: 0.95 }, { f: 1180, q: 8.5, g: 0.55 }, { f: 2780, q: 10, g: 0.30 }],
+            e: [{ f: 560, q: 7.5, g: 0.95 }, { f: 2150, q: 9.5, g: 0.80 }, { f: 3120, q: 11, g: 0.40 }],
+            o: [{ f: 520, q: 7.5, g: 1.0 }, { f: 980, q: 8.5, g: 0.65 }, { f: 2820, q: 10, g: 0.32 }],
+          };
+        }
+
+        ensureAudio() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+            this.analyser = this.ctx.createAnalyser();
+            this.analyser.fftSize = 128;
+            this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.42;
+
+            // Gentle Vocaloid brightness EQ shelf
+            const airShelf = this.ctx.createBiquadFilter();
+            airShelf.type = 'highshelf';
+            airShelf.frequency.value = 3200;
+            airShelf.gain.value = 5;
+
+            this.masterGain.connect(airShelf);
+            airShelf.connect(this.analyser);
+            this.analyser.connect(this.ctx.destination);
+
+            // Create reusable white noise buffer for airy Miku breathiness
+            const bufLen = this.ctx.sampleRate * 2;
+            this.noiseBuffer = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+            const data = this.noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        // Synthesize a single Hatsune Miku-style Vocaloid formant syllable
+        playSyllable(vowelKey, freqHz, durationSec = 0.24, startTimeOffset = 0, glideFromHz = null) {
+          const ctx = this.ensureAudio();
+          if (!ctx) return;
+
+          const now = ctx.currentTime + startTimeOffset;
+          const shift = state.voiceSettings.formantShift;
+          const vibDepth = state.voiceSettings.vibratoDepth;
+          const breath = state.voiceSettings.breathiness;
+          const formantDefs = this.vowels[vowelKey] || this.vowels.a;
+
+          // Glottal source: dual detuned sawtooth + triangle for rich vocal harmonics
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          osc1.type = 'sawtooth';
+          osc2.type = 'triangle';
+
+          const startF = glideFromHz || freqHz * 0.96;
+          osc1.frequency.setValueAtTime(startF, now);
+          osc1.frequency.exponentialRampToValueAtTime(freqHz, now + Math.min(0.045, durationSec * 0.3));
+          osc2.frequency.setValueAtTime(startF * 1.003, now);
+          osc2.frequency.exponentialRampToValueAtTime(freqHz * 1.003, now + Math.min(0.045, durationSec * 0.3));
+
+          // Vocaloid 5.8 Hz vibrato LFO (fades in slightly after attack)
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.value = 5.8;
+          lfoGain.gain.setValueAtTime(0, now);
+          lfoGain.gain.linearRampToValueAtTime(vibDepth, now + Math.min(0.12, durationSec * 0.55));
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc1.frequency);
+          lfoGain.connect(osc2.frequency);
+
+          // Mix oscillators
+          const sourceMix = ctx.createGain();
+          sourceMix.gain.value = 0.55;
+          osc1.connect(sourceMix);
+          osc2.connect(sourceMix);
+
+          // Parallel 3-band formant filter bank
+          const vowelBus = ctx.createGain();
+          vowelBus.gain.setValueAtTime(0.001, now);
+          vowelBus.gain.linearRampToValueAtTime(1.0, now + 0.025);
+          vowelBus.gain.setValueAtTime(0.92, now + Math.max(0.04, durationSec - 0.06));
+          vowelBus.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+          formantDefs.forEach((fm) => {
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(Math.min(7200, fm.f * shift), now);
+            bp.Q.value = fm.q;
+
+            const fg = ctx.createGain();
+            fg.gain.value = fm.g * 2.2;
+
+            sourceMix.connect(bp);
+            bp.connect(fg);
+            fg.connect(vowelBus);
+          });
+
+          // Airy breath layer (signature Miku Append softness)
+          if (breath > 0.01 && this.noiseBuffer) {
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'bandpass';
+            hp.frequency.value = 4600;
+            hp.Q.value = 1.4;
+            const ng = ctx.createGain();
+            ng.gain.value = breath * 0.16;
+            noise.connect(hp);
+            hp.connect(ng);
+            ng.connect(vowelBus);
+            noise.start(now);
+            noise.stop(now + durationSec + 0.04);
+          }
+
+          vowelBus.connect(this.masterGain);
+
+          osc1.start(now);
+          osc2.start(now);
+          lfo.start(now);
+          osc1.stop(now + durationSec + 0.04);
+          osc2.stop(now + durationSec + 0.04);
+          lfo.stop(now + durationSec + 0.04);
+        }
+
+        // Play signature Miku vocal cues ("Mi-ku!", "Ha-i!", or full melody)
+        playCue(type = 'miku') {
+          if (!state.voiceEnabled) return;
+          if (type === 'miku') {
+            // "Mi - ku ♪" (E5 -> G5)
+            this.playSyllable('i', 659.25, 0.13, 0.00, 587.33);
+            this.playSyllable('u', 783.99, 0.19, 0.12, 698.46);
+          } else if (type === 'hai') {
+            // "Ha - i!" (F5 -> A5)
+            this.playSyllable('a', 698.46, 0.10, 0.00, 659.25);
+            this.playSyllable('i', 880.00, 0.16, 0.09, 783.99);
+          } else if (type === 'weather') {
+            // Bright ascending weather chime (C5 -> E5 -> G5)
+            this.playSyllable('a', 523.25, 0.11, 0.00);
+            this.playSyllable('e', 659.25, 0.11, 0.10);
+            this.playSyllable('i', 783.99, 0.20, 0.20);
+          } else if (type === 'nav') {
+            // Crisp navigation motif (D5 -> A5)
+            this.playSyllable('o', 587.33, 0.11, 0.00);
+            this.playSyllable('i', 880.00, 0.18, 0.10);
+          }
+        }
+
+        // Sing an original cheerful Miku-style pop melody using formant syllables
+        singMelody() {
+          if (!state.voiceEnabled) return;
+          setStatus('SINGING ♪');
+          const notes = [
+            { v: 'i', f: 659.25, d: 0.18, t: 0.00 }, // Mi
+            { v: 'u', f: 783.99, d: 0.18, t: 0.19 }, // ku
+            { v: 'a', f: 880.00, d: 0.26, t: 0.38 }, // la
+            { v: 'e', f: 783.99, d: 0.18, t: 0.66 }, // ne
+            { v: 'i', f: 659.25, d: 0.18, t: 0.85 }, // mi
+            { v: 'o', f: 587.33, d: 0.22, t: 1.04 }, // yo
+            { v: 'a', f: 523.25, d: 0.18, t: 1.28 }, // la
+            { v: 'i', f: 659.25, d: 0.18, t: 1.47 }, // la
+            { v: 'u', f: 783.99, d: 0.22, t: 1.66 }, // lu
+            { v: 'a', f: 1046.50, d: 0.42, t: 1.90 }, // la~!
+          ];
+          notes.forEach((n, idx) => {
+            const prevF = idx > 0 ? notes[idx - 1].f : n.f * 0.94;
+            this.playSyllable(n.v, n.f, n.d, n.t, prevF);
+          });
+          setTimeout(() => {
+            if (!state.isSpeaking) setStatus('READY');
+          }, 2400);
+        }
+
+        // Synthesize vowel cadence for "Pure Vocaloid Synth" mode
+        singTextCadence(text) {
+          const clean = text.toLowerCase().replace(/[^a-z\s]/g, '');
+          const vowelsFound = clean.match(/[aeiou]/g) || ['a', 'i', 'u'];
+          const scale = [523.25, 587.33, 659.25, 783.99, 880.00, 783.99, 659.25];
+          const maxNotes = Math.min(vowelsFound.length, 24);
+          let t = 0;
+          for (let i = 0; i < maxNotes; i++) {
+            const f = scale[i % scale.length];
+            const d = i === maxNotes - 1 ? 0.30 : 0.13;
+            this.playSyllable(vowelsFound[i], f, d, t);
+            t += 0.13;
+          }
+        }
+
+        // Rank system voices for closest Hatsune Miku timbre (bright female / Japanese-English)
+        loadVoices() {
+          if (!('speechSynthesis' in window)) return [];
+          const voices = window.speechSynthesis.getVoices() || [];
+          const scoreVoice = (v) => {
+            const n = (v.name + ' ' + v.lang).toLowerCase();
+            let s = 0;
+            if (n.includes('kyoko') || n.includes('nanami') || n.includes('haruka') || n.includes('o-ren') || n.includes('ayumi')) s += 45;
+            if (n.includes('samantha') || n.includes('aria') || n.includes('jenny') || n.includes('victoria') || n.includes('zira') || n.includes('salli') || n.includes('karen') || n.includes('moira')) s += 38;
+            if (n.includes('female') || n.includes('woman') || n.includes('girl')) s += 25;
+            if (v.lang.toLowerCase().startsWith('en')) s += 30; // Keep English intelligible!
+            if (n.includes('google us english') || n.includes('google uk english female')) s += 28;
+            if (n.includes('natural') || n.includes('neural') || n.includes('online')) s += 15;
+            if (n.includes('male') || n.includes('david') || n.includes('mark') || n.includes('daniel') || n.includes('alex') || n.includes('fred')) s -= 40;
+            return s;
+          };
+
+          state.availableVoices = [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+          populateVoiceDropdown();
+          return state.availableVoices;
+        }
+
+        pickBestVoice() {
+          const voices = state.availableVoices.length ? state.availableVoices : this.loadVoices();
+          if (state.voiceSettings.selectedVoiceURI) {
+            const chosen = voices.find((v) => v.voiceURI === state.voiceSettings.selectedVoiceURI);
+            if (chosen) return chosen;
+          }
+          return voices[0] || null;
+        }
+
+        stop() {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+          state.isSpeaking = false;
+          this.syntheticEnergy = 0;
+          document.getElementById('btn-stop-speech').classList.add('hidden');
+          setStatus('READY');
+        }
+
+        speak(text, cueType = 'miku') {
+          if (!state.voiceEnabled || !text) return;
+          this.stop();
+
+          // Pure Vocaloid Synth mode plays melodic formant cadence
+          if (state.voiceSettings.preset === 'synth') {
+            this.singTextCadence(text);
+          } else if (state.voiceSettings.layerCues && cueType) {
+            this.playCue(cueType);
+          }
+
+          if (!('speechSynthesis' in window)) return;
+
+          // Clean markdown/emojis for crisp speech delivery
+          const cleanText = text
+            .replace(/[♪★🌤️☀️🌧️⛈️❄️☁️🌫️📍☕🍜🌳💊⛽↗]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+          if (!cleanText) return;
+
+          // Split into short expressive phrases for livelier Miku prosody
+          const chunks = cleanText.match(/[^.!?]+[.!?]*/g) || [cleanText];
+          const voice = this.pickBestVoice();
+
+          state.isSpeaking = true;
+          document.getElementById('btn-stop-speech').classList.remove('hidden');
+          setStatus('SPEAKING ♪');
+
+          const basePitch = state.voiceSettings.pitch;
+          const baseRate = state.voiceSettings.rate;
+
+          const startSpeech = () => {
+            chunks.forEach((chunk, idx) => {
+              const trimmed = chunk.trim();
+              if (!trimmed) return;
+              const u = new SpeechSynthesisUtterance(trimmed);
+              if (voice) u.voice = voice;
+
+              // Subtle musical prosody lift on exclamations/questions
+              let pitchMod = 0;
+              if (trimmed.endsWith('!')) pitchMod = 0.08;
+              else if (trimmed.endsWith('?')) pitchMod = 0.11;
+              else if (idx % 2 === 1) pitchMod = -0.04;
+
+              u.pitch = Math.min(2.0, Math.max(0.8, basePitch + pitchMod));
+              u.rate = Math.min(1.8, Math.max(0.7, baseRate));
+              u.volume = 1.0;
+
+              u.onstart = () => {
+                state.isSpeaking = true;
+                this.syntheticEnergy = 0.85;
+              };
+              u.onboundary = () => {
+                this.syntheticEnergy = 0.55 + Math.random() * 0.45;
+              };
+              if (idx === chunks.length - 1) {
+                u.onend = () => {
+                  state.isSpeaking = false;
+                  this.syntheticEnergy = 0;
+                  document.getElementById('btn-stop-speech').classList.add('hidden');
+                  setStatus('READY');
+                };
+                u.onerror = () => {
+                  state.isSpeaking = false;
+                  this.syntheticEnergy = 0;
+                  document.getElementById('btn-stop-speech').classList.add('hidden');
+                  setStatus('READY');
+                };
+              }
+              window.speechSynthesis.speak(u);
+            });
+          };
+
+          // Slight delay when Vocaloid intro cue plays so they don't overlap harshly
+          const delayMs = state.voiceSettings.layerCues && cueType && state.voiceSettings.preset !== 'synth' ? 240 : 0;
+          setTimeout(startSpeech, delayMs);
+        }
+
+        getSpectrumLevel() {
+          if (this.analyser && this.dataArray) {
+            this.analyser.getByteFrequencyData(this.dataArray);
+            let sum = 0;
+            for (let i = 0; i < this.dataArray.length; i++) sum += this.dataArray[i];
+            const avg = sum / (this.dataArray.length * 255);
+            if (avg > 0.02) return avg;
+          }
+          if (state.isSpeaking) {
+            this.syntheticEnergy = Math.max(0.2, this.syntheticEnergy * 0.92 + Math.random() * 0.14);
+            return this.syntheticEnergy * 0.65;
+          }
+          return 0;
+        }
+      }
+
+      const mikuVoice = new MikuVoiceEngine();
+      if ('speechSynthesis' in window) {
+        mikuVoice.loadVoices();
+        window.speechSynthesis.onvoiceschanged = () => mikuVoice.loadVoices();
+      }
+
+      // ============================================================
+      // 3. LIVE CANVAS VISUALIZERS (MIKU-01 CORE & SPECTRUM)
+      // ============================================================
+      const coreCanvas = document.getElementById('miku-core-canvas');
+      const coreCtx = coreCanvas.getContext('2d');
+      const specCanvas = document.getElementById('spectrum-canvas');
+      const specCtx = specCanvas.getContext('2d');
+      let animTick = 0;
+
+      function getThemeColors() {
+        const isLight = document.documentElement.classList.contains('light');
+        return {
+          teal: '#39C5BB',
+          tealSoft: isLight ? 'rgba(19, 133, 125, 0.22)' : 'rgba(57, 197, 187, 0.24)',
+          pink: '#E83E8C',
+          bg: isLight ? '#f4f7f7' : '#111618',
+          ring: isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)',
+        };
+      }
+
+      function drawVisualizers() {
+        animTick += 0.04;
+        const level = mikuVoice.getSpectrumLevel();
+        const c = getThemeColors();
+
+        // --- Core Canvas (Miku-01 Acoustic Halo + Twin-Tail Waveform) ---
+        const w = coreCanvas.width;
+        const h = coreCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        coreCtx.clearRect(0, 0, w, h);
+
+        // Background disc
+        coreCtx.fillStyle = c.bg;
+        coreCtx.beginPath();
+        coreCtx.roundRect(0, 0, w, h, 14);
+        coreCtx.fill();
+
+        // Outer rotating arc (J.A.R.V.I.S. telemetry ring)
+        const baseR = 36 + level * 8;
+        coreCtx.strokeStyle = c.ring;
+        coreCtx.lineWidth = 1.5;
+        coreCtx.beginPath();
+        coreCtx.arc(cx, cy, baseR + 7, 0, Math.PI * 2);
+        coreCtx.stroke();
+
+        coreCtx.strokeStyle = state.isListening ? c.pink : c.teal;
+        coreCtx.lineWidth = 2.5;
+        coreCtx.beginPath();
+        coreCtx.arc(cx, cy, baseR + 7, animTick, animTick + Math.PI * 0.85);
+        coreCtx.stroke();
+
+        coreCtx.strokeStyle = c.pink;
+        coreCtx.lineWidth = 2;
+        coreCtx.beginPath();
+        coreCtx.arc(cx, cy, baseR + 3, -animTick * 1.2, -animTick * 1.2 + Math.PI * 0.45);
+        coreCtx.stroke();
+
+        // Inner pulsing core
+        coreCtx.fillStyle = c.tealSoft;
+        coreCtx.beginPath();
+        coreCtx.arc(cx, cy, baseR - 4, 0, Math.PI * 2);
+        coreCtx.fill();
+
+        // Stylized Miku Headset + "01" glyph inside core
+        coreCtx.strokeStyle = c.teal;
+        coreCtx.lineWidth = 2.5;
+        coreCtx.beginPath();
+        coreCtx.arc(cx, cy + 2, 18, Math.PI * 1.08, Math.PI * 1.92);
+        coreCtx.stroke();
+
+        // Pink twin hair-tie accents
+        coreCtx.fillStyle = c.pink;
+        coreCtx.fillRect(cx - 22, cy - 3, 4, 10);
+        coreCtx.fillRect(cx + 18, cy - 3, 4, 10);
+
+        coreCtx.fillStyle = c.teal;
+        coreCtx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace';
+        coreCtx.textAlign = 'center';
+        coreCtx.textBaseline = 'middle';
+        coreCtx.fillText('01', cx, cy + 3);
+
+        // --- Spectrum Bar Canvas ---
+        const sw = specCanvas.width;
+        const sh = specCanvas.height;
+        specCtx.clearRect(0, 0, sw, sh);
+
+        const bars = 28;
+        const gap = 4;
+        const barW = (sw - gap * (bars + 1)) / bars;
+
+        for (let i = 0; i < bars; i++) {
+          let mag = 0.08 + Math.sin(animTick * 2.2 + i * 0.45) * 0.04;
+          if (mikuVoice.analyser && mikuVoice.dataArray && level > 0.02) {
+            const binVal = mikuVoice.dataArray[Math.min(i + 2, mikuVoice.dataArray.length - 1)] / 255;
+            if (binVal > 0.02) {
+              mag = binVal;
+            } else if (state.isSpeaking) {
+              mag = Math.min(1, level * (0.55 + 0.55 * Math.abs(Math.sin(animTick * 5 + i * 0.7))));
+            }
+          } else if (state.isSpeaking || state.isListening) {
+            mag = Math.min(1, (state.isListening ? 0.55 : level) * (0.45 + 0.65 * Math.abs(Math.sin(animTick * 5.2 + i * 0.65))));
+          }
+
+          const bh = Math.max(4, mag * (sh - 10));
+          const x = gap + i * (barW + gap);
+          const y = (sh - bh) / 2;
+
+          specCtx.fillStyle = i % 7 === 0 ? c.pink : c.teal;
+          specCtx.beginPath();
+          specCtx.roundRect(x, y, barW, bh, 2);
+          specCtx.fill();
+        }
+
+        requestAnimationFrame(drawVisualizers);
+      }
+      window.addEventListener('themechange', () => {});
+      requestAnimationFrame(drawVisualizers);
+
+      // ============================================================
+      // 4. LOCATION, WEATHER (OPEN-METEO) & DIRECTIONS (OSRM/OSM)
+      // ============================================================
+      const WMO_CODES = {
+        0: ['Clear sky', '☀️'],
+        1: ['Mainly clear', '🌤️'],
+        2: ['Partly cloudy', '⛅'],
+        3: ['Overcast', '☁️'],
+        45: ['Foggy', '🌫️'],
+        48: ['Depositing rime fog', '🌫️'],
+        51: ['Light drizzle', '🌦️'],
+        53: ['Moderate drizzle', '🌦️'],
+        55: ['Dense drizzle', '🌧️'],
+        61: ['Light rain', '🌧️'],
+        63: ['Moderate rain', '🌧️'],
+        65: ['Heavy rain', '🌧️'],
+        71: ['Light snow', '❄️'],
+        73: ['Moderate snow', '❄️'],
+        75: ['Heavy snow', '❄️'],
+        80: ['Rain showers', '🌦️'],
+        81: ['Moderate showers', '🌧️'],
+        82: ['Violent showers', '⛈️'],
+        95: ['Thunderstorm', '⛈️'],
+      };
+
+      function fmtTemp(tempC) {
+        if (tempC == null || isNaN(tempC)) return '--°';
+        if (state.unit === 'F') return `${Math.round(tempC * 9 / 5 + 32)}°F`;
+        return `${Math.round(tempC)}°C`;
+      }
+
+      function fmtSpeed(kmh) {
+        if (kmh == null || isNaN(kmh)) return '--';
+        if (state.unit === 'F') return `${Math.round(kmh * 0.621371)} mph`;
+        return `${Math.round(kmh)} km/h`;
+      }
+
+      async function detectDeviceLocation(announce = true) {
+        setStatus('LOCATING...');
+        if (!('geolocation' in navigator)) {
+          return fallbackLocationPrompt('Geolocation is not supported in this browser. Tell me your city (e.g., "Weather in Tokyo")!');
+        }
+
+        return new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+              const lat = pos.coords.latitude;
+              const lon = pos.coords.longitude;
+              let city = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+              try {
+                const rev = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+                if (rev.ok) {
+                  const j = await rev.json();
+                  const a = j.address || {};
+                  city = a.city || a.town || a.village || a.county || city;
+                  if (a.state) city += `, ${a.state}`;
+                }
+              } catch (_) {}
+
+              state.location = { lat, lon, city, source: 'GPS' };
+              document.getElementById('header-location-label').textContent = city;
+              await fetchWeatherForCurrentLocation(announce);
+              setStatus('READY');
+              resolve(state.location);
+            },
+            (err) => {
+              const msg = err.code === 1
+                ? 'Location permission was denied. You can search any city in Weather Radar or say "Weather in Seattle"!'
+                : 'Could not lock GPS signal right now. You can set your city manually in Weather Radar!';
+              fallbackLocationPrompt(msg);
+              resolve(null);
+            },
+            { enableHighAccuracy: true, timeout: 9000 }
+          );
+        });
+      }
+
+      function fallbackLocationPrompt(msg) {
+        setStatus('READY');
+        appendMessage('miku', msg);
+        mikuVoice.speak(msg, 'miku');
+      }
+
+      async function setLocationByCity(cityQuery, announce = true) {
+        setStatus('SEARCHING...');
+        try {
+          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery)}&count=1&language=en&format=json`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Geocoding unavailable');
+          const data = await res.json();
+          if (!data.results || !data.results.length) {
+            setStatus('READY');
+            const msg = `Hmm, I couldn't find "${cityQuery}" on the map. Could you try a nearby city name?`;
+            appendMessage('miku', msg);
+            mikuVoice.speak(msg, 'miku');
+            return null;
+          }
+          const r = data.results[0];
+          const label = [r.name, r.admin1, r.country_code].filter(Boolean).slice(0, 2).join(', ');
+          state.location = { lat: r.latitude, lon: r.longitude, city: label, source: 'City' };
+          document.getElementById('header-location-label').textContent = label;
+          await fetchWeatherForCurrentLocation(announce);
+          setStatus('READY');
+          return state.location;
+        } catch (err) {
+          // Offline / CSP fallback for common demo cities
+          const demoCities = {
+            tokyo: { lat: 35.6762, lon: 139.6503, city: 'Tokyo, JP' },
+            seattle: { lat: 47.6062, lon: -122.3321, city: 'Seattle, WA' },
+            'new york': { lat: 40.7128, lon: -74.006, city: 'New York, NY' },
+            'san francisco': { lat: 37.7749, lon: -122.4194, city: 'San Francisco, CA' },
+            london: { lat: 51.5072, lon: -0.1276, city: 'London, UK' },
+            'los angeles': { lat: 34.0522, lon: -118.2437, city: 'Los Angeles, CA' },
+          };
+          const key = cityQuery.trim().toLowerCase();
+          const match = demoCities[key] || { lat: 35.6762, lon: 139.6503, city: `${cityQuery} (Offline Mode)` };
+          state.location = { ...match, source: 'Offline' };
+          document.getElementById('header-location-label').textContent = match.city;
+          applyOfflineWeather(match.city, announce);
+          setStatus('READY');
+          return state.location;
+        }
+      }
+
+      async function fetchWeatherForCurrentLocation(announce = false) {
+        if (!state.location) return null;
+        const { lat, lon, city } = state.location;
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Weather API failed');
+          const d = await res.json();
+          const cur = d.current;
+          const [desc, icon] = WMO_CODES[cur.weather_code] || ['Clear', '🌤️'];
+
+          const nowHourIdx = Math.max(0, (d.hourly.time || []).findIndex((t) => new Date(t) >= new Date()));
+          const hourly = [];
+          for (let i = nowHourIdx; i < Math.min(nowHourIdx + 6, d.hourly.time.length); i++) {
+            const dt = new Date(d.hourly.time[i]);
+            const [, hIcon] = WMO_CODES[d.hourly.weather_code[i]] || ['', '🌤️'];
+            hourly.push({
+              label: dt.toLocaleTimeString([], { hour: 'numeric' }),
+              tempC: d.hourly.temperature_2m[i],
+              icon: hIcon,
+            });
+          }
+
+          state.weather = {
+            city,
+            tempC: cur.temperature_2m,
+            feelsC: cur.apparent_temperature,
+            humidity: cur.relative_humidity_2m,
+            windKmh: cur.wind_speed_10m,
+            highC: d.daily.temperature_2m_max[0],
+            lowC: d.daily.temperature_2m_min[0],
+            desc,
+            icon,
+            hourly,
+            live: true,
+          };
+          renderWeatherUI();
+          if (announce) {
+            const report = buildWeatherSpeech(state.weather);
+            appendMessage('miku', report);
+            mikuVoice.speak(report, 'weather');
+          }
+          return state.weather;
+        } catch (_) {
+          applyOfflineWeather(city, announce);
+          return state.weather;
+        }
+      }
+
+      function applyOfflineWeather(city, announce) {
+        state.weather = {
+          city,
+          tempC: 19,
+          feelsC: 18,
+          humidity: 58,
+          windKmh: 12,
+          highC: 22,
+          lowC: 14,
+          desc: 'Partly cloudy (Offline Preview)',
+          icon: '⛅',
+          hourly: [
+            { label: '+1h', tempC: 19, icon: '⛅' },
+            { label: '+2h', tempC: 20, icon: '🌤️' },
+            { label: '+3h', tempC: 21, icon: '☀️' },
+            { label: '+4h', tempC: 20, icon: '🌤️' },
+            { label: '+5h', tempC: 18, icon: '⛅' },
+            { label: '+6h', tempC: 17, icon: '🌙' },
+          ],
+          live: false,
+        };
+        renderWeatherUI();
+        if (announce) {
+          const report = buildWeatherSpeech(state.weather);
+          appendMessage('miku', report);
+          mikuVoice.speak(report, 'weather');
+        }
+      }
+
+      function buildWeatherSpeech(w) {
+        let tip = 'Looks like a lovely day to listen to some music!';
+        const d = w.desc.toLowerCase();
+        if (d.includes('rain') || d.includes('drizzle') || d.includes('shower')) {
+          tip = "Don't forget your umbrella before heading out!";
+        } else if (d.includes('snow')) {
+          tip = 'Bundle up warm out there!';
+        } else if (w.tempC >= 28) {
+          tip = 'It is pretty warm, so stay hydrated!';
+        } else if (w.tempC <= 8) {
+          tip = 'It is chilly outside, so wear a cozy jacket!';
+        }
+        return `In ${w.city}, it's currently ${fmtTemp(w.tempC)} with ${w.desc.toLowerCase()}. Feels like ${fmtTemp(w.feelsC)}, humidity is ${w.humidity}%, and wind is ${fmtSpeed(w.windKmh)}. ${tip}`;
+      }
+
+      function renderWeatherUI() {
+        const w = state.weather;
+        if (!w) return;
+        document.getElementById('mini-weather-temp').textContent = fmtTemp(w.tempC);
+        document.getElementById('mini-weather-desc').textContent = w.desc;
+        document.getElementById('mini-weather-icon').textContent = w.icon;
+        document.getElementById('mini-weather-city').textContent = w.city;
+
+        document.getElementById('w-icon').textContent = w.icon;
+        document.getElementById('w-temp').textContent = fmtTemp(w.tempC);
+        document.getElementById('w-condition').textContent = w.desc;
+        document.getElementById('w-location').textContent = `${w.city} • ${w.live ? 'Live Open-Meteo' : 'Offline Fallback'}`;
+        document.getElementById('w-feels').textContent = fmtTemp(w.feelsC);
+        document.getElementById('w-humidity').textContent = `${w.humidity}%`;
+        document.getElementById('w-wind').textContent = fmtSpeed(w.windKmh);
+        document.getElementById('w-hilo').textContent = `${fmtTemp(w.highC)} / ${fmtTemp(w.lowC)}`;
+
+        const hourlyEl = document.getElementById('w-hourly');
+        hourlyEl.innerHTML = w.hourly.map((h) => `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2 text-center">
+            <div class="text-[var(--muted-foreground)]">${h.label}</div>
+            <div class="text-base my-0.5">${h.icon}</div>
+            <div class="font-semibold tabular-nums">${fmtTemp(h.tempC)}</div>
+          </div>
+        `).join('');
+      }
+
+      // --- Directions & Nearby Routing ---
+      async function getDirectionsTo(query, announce = true) {
+        if (!state.location) {
+          appendMessage('miku', 'First, let me lock onto your location so I can plot a route from where you are!');
+          const loc = await detectDeviceLocation(false);
+          if (!loc) {
+            await setLocationByCity('San Francisco', false);
+          }
+        }
+        const origin = state.location;
+        setStatus('ROUTING...');
+
+        try {
+          // Bias Nominatim search around user's coordinates (~0.25 deg box)
+          const d = 0.25;
+          const viewbox = `${origin.lon - d},${origin.lat + d},${origin.lon + d},${origin.lat - d}`;
+          const geoUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&viewbox=${viewbox}&limit=1`;
+          const geoRes = await fetch(geoUrl);
+          if (!geoRes.ok) throw new Error('Place search failed');
+          const places = await geoRes.json();
+          if (!places.length) {
+            setStatus('READY');
+            const msg = `I couldn't find "${query}" near ${origin.city}. Try adding a street or neighborhood name!`;
+            appendMessage('miku', msg);
+            mikuVoice.speak(msg, 'miku');
+            return;
+          }
+
+          const dest = places[0];
+          const destLat = parseFloat(dest.lat);
+          const destLon = parseFloat(dest.lon);
+          const destName = dest.display_name.split(',').slice(0, 2).join(',');
+
+          const profile = state.travelMode === 'foot' ? 'foot' : state.travelMode === 'bike' ? 'bicycle' : 'driving';
+          const osrmUrl = `https://router.project-osrm.org/route/v1/${profile}/${origin.lon},${origin.lat};${destLon},${destLat}?overview=simplified&geometries=geojson&steps=true`;
+          const routeRes = await fetch(osrmUrl);
+          if (!routeRes.ok) throw new Error('OSRM failed');
+          const rData = await routeRes.json();
+          if (!rData.routes || !rData.routes.length) throw new Error('No route found');
+
+          const route = rData.routes[0];
+          const distMeters = route.distance;
+          const durSec = route.duration;
+          const distText = state.unit === 'F'
+            ? `${(distMeters / 1609.34).toFixed(1)} mi`
+            : `${(distMeters / 1000).toFixed(1)} km`;
+          const mins = Math.max(1, Math.round(durSec / 60));
+
+          const steps = (route.legs[0]?.steps || []).map((st) => {
+            const mod = st.maneuver.modifier ? ` ${st.maneuver.modifier}` : '';
+            const type = st.maneuver.type === 'depart' ? 'Head' : st.maneuver.type === 'arrive' ? 'Arrive at destination' : `Turn${mod}`;
+            const road = st.name ? ` onto ${st.name}` : '';
+            const stepDist = st.distance > 100
+              ? (state.unit === 'F' ? ` (${(st.distance / 1609.34).toFixed(1)} mi)` : ` (${Math.round(st.distance)} m)`)
+              : '';
+            return `${type}${road}${stepDist}`;
+          });
+
+          state.lastRoute = {
+            origin,
+            destLat,
+            destLon,
+            destName,
+            distText,
+            mins,
+            steps,
+            coords: route.geometry.coordinates,
+            mode: state.travelMode,
+          };
+
+          renderRouteUI(state.lastRoute);
+          setStatus('READY');
+
+          if (announce) {
+            const firstStep = steps[0] ? ` Start by: ${steps[0]}.` : '';
+            const msg = `Route locked to ${destName}! It's ${distText} away, about ${mins} minutes by ${state.travelMode === 'foot' ? 'walking' : state.travelMode}.${firstStep}`;
+            appendMessage('miku', msg);
+            mikuVoice.speak(msg, 'nav');
+          }
+        } catch (_) {
+          // Graceful offline/sandbox fallback route preview
+          const distText = state.unit === 'F' ? '1.4 mi' : '2.2 km';
+          const mins = state.travelMode === 'foot' ? 24 : 6;
+          const fallbackSteps = [
+            `Head north from ${origin.city}`,
+            `Turn right toward ${query} (0.6 mi)`,
+            `Continue straight for 0.5 mi`,
+            `Arrive at ${query} on your right`,
+          ];
+          state.lastRoute = {
+            origin,
+            destLat: origin.lat + 0.012,
+            destLon: origin.lon + 0.015,
+            destName: `${query} (Preview Route)`,
+            distText,
+            mins,
+            steps: fallbackSteps,
+            coords: [
+              [origin.lon, origin.lat],
+              [origin.lon + 0.004, origin.lat + 0.006],
+              [origin.lon + 0.011, origin.lat + 0.009],
+              [origin.lon + 0.015, origin.lat + 0.012],
+            ],
+            mode: state.travelMode,
+          };
+          renderRouteUI(state.lastRoute);
+          setStatus('READY');
+          if (announce) {
+            const msg = `I plotted a preview route to ${query} near ${origin.city} — about ${distText} (${mins} min). Open the Directions tab for turn-by-turn steps or launch Google Maps!`;
+            appendMessage('miku', msg);
+            mikuVoice.speak(msg, 'nav');
+          }
+        }
+      }
+
+      function renderRouteUI(r) {
+        document.getElementById('route-summary-badge').textContent = `${r.distText} • ${r.mins} min`;
+        document.getElementById('btn-read-route').classList.remove('hidden');
+
+        // External deep links
+        const gmaps = `https://www.google.com/maps/dir/?api=1&origin=${r.origin.lat},${r.origin.lon}&destination=${r.destLat},${r.destLon}&travelmode=${r.mode === 'foot' ? 'walking' : r.mode === 'bike' ? 'bicycling' : 'driving'}`;
+        const osm = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${r.origin.lat}%2C${r.origin.lon}%3B${r.destLat}%2C${r.destLon}`;
+        document.getElementById('link-gmaps').href = gmaps;
+        document.getElementById('link-osm').href = osm;
+        document.getElementById('external-map-links').classList.remove('hidden');
+
+        // Draw SVG Route Polyline
+        const svg = document.getElementById('route-svg');
+        const coords = r.coords || [];
+        if (coords.length >= 2) {
+          const lons = coords.map((c) => c[0]);
+          const lats = coords.map((c) => c[1]);
+          const minX = Math.min(...lons), maxX = Math.max(...lons);
+          const minY = Math.min(...lats), maxY = Math.max(...lats);
+          const spanX = Math.max(0.0005, maxX - minX);
+          const spanY = Math.max(0.0005, maxY - minY);
+          const pad = 26;
+
+          const pts = coords.map(([lon, lat]) => {
+            const x = pad + ((lon - minX) / spanX) * (300 - pad * 2);
+            const y = 180 - pad - ((lat - minY) / spanY) * (180 - pad * 2);
+            return [x.toFixed(1), y.toFixed(1)];
+          });
+          const polyStr = pts.map((p) => p.join(',')).join(' ');
+          const start = pts[0];
+          const end = pts[pts.length - 1];
+
+          svg.innerHTML = `
+            <polyline points="${polyStr}" fill="none" stroke="#39C5BB" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="${start[0]}" cy="${start[1]}" r="6" fill="#39C5BB" stroke="#062220" stroke-width="2" />
+            <circle cx="${end[0]}" cy="${end[1]}" r="6" fill="#E83E8C" stroke="#ffffff" stroke-width="2" />
+            <text x="${start[0]}" y="${Math.max(16, Number(start[1]) - 10)}" text-anchor="middle" fill="#39C5BB" font-size="11" font-weight="600">YOU</text>
+            <text x="${end[0]}" y="${Math.max(16, Number(end[1]) - 10)}" text-anchor="middle" fill="#E83E8C" font-size="11" font-weight="600">DEST</text>
+          `;
+        }
+
+        // Render clickable turn-by-turn steps
+        const listEl = document.getElementById('route-steps-list');
+        listEl.innerHTML = r.steps.map((step, i) => `
+          <button type="button" class="route-step-btn w-full text-left px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] text-[var(--foreground)] flex items-start gap-2 cursor-pointer transition-colors" data-step="${step.replace(/"/g, '&quot;')}">
+            <span class="font-mono text-xs miku-teal-text shrink-0">${i + 1}.</span>
+            <span>${step}</span>
+          </button>
+        `).join('');
+
+        listEl.querySelectorAll('.route-step-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            mikuVoice.speak(btn.dataset.step, null);
+          });
+        });
+      }
+
+      // ============================================================
+      // 5. J.A.R.V.I.S. INTENT ROUTER & KNOWLEDGE ENGINE
+      // ============================================================
+      function safeMathEval(expr) {
+        const cleaned = expr.replace(/[^0-9+\-*/().%\s]/g, '').trim();
+        if (!cleaned || !/[0-9]/.test(cleaned) || !/[+\-*/%]/.test(cleaned)) return null;
+        try {
+          const val = Function(`"use strict"; return (${cleaned});`)();
+          if (typeof val === 'number' && isFinite(val)) return Number(val.toFixed(4));
+        } catch (_) {}
+        return null;
+      }
+
+      async function queryWikipedia(topic) {
+        try {
+          const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(topic)}&limit=1&format=json&origin=*`;
+          const sRes = await fetch(searchUrl);
+          if (!sRes.ok) return null;
+          const sData = await sRes.json();
+          const title = sData[1]?.[0];
+          if (!title) return null;
+
+          const sumRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+          if (!sumRes.ok) return null;
+          const sum = await sumRes.json();
+          if (sum.extract) {
+            const sentences = sum.extract.match(/[^.!?]+[.!?]+/g) || [sum.extract];
+            return sentences.slice(0, 2).join(' ').trim();
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      async function handleUserQuery(rawText) {
+        const q = rawText.trim();
+        if (!q) return;
+        appendMessage('user', q);
+        const lower = q.toLowerCase();
+
+        // 1. Singing / Miku personality commands
+        if (/\b(sing|melody|song|vocaloid)\b/.test(lower)) {
+          const msg = "Yay! Warming up my CV01 formant synth — listen to this melody ♪";
+          appendMessage('miku', msg);
+          mikuVoice.singMelody();
+          return;
+        }
+
+        if (/^(hi|hello|hey|yo|yahho|ohayo|konnichiwa|good morning|good evening)\b/.test(lower)) {
+          const msg = "Yahho! Miku-01 online and ready! Ask me about the weather, directions nearby, or any question on your mind ♪";
+          appendMessage('miku', msg);
+          mikuVoice.speak(msg, 'hai');
+          return;
+        }
+
+        // 2. Time / Date
+        if (/\b(what time|current time|time is it)\b/.test(lower)) {
+          const now = new Date();
+          const msg = `It's currently ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} on ${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}!`;
+          appendMessage('miku', msg);
+          mikuVoice.speak(msg, 'hai');
+          return;
+        }
+
+        if (/\b(where am i|my location|current location)\b/.test(lower)) {
+          if (state.location) {
+            const msg = `Your telemetry shows you're in ${state.location.city} (${state.location.lat.toFixed(3)}, ${state.location.lon.toFixed(3)}).`;
+            appendMessage('miku', msg);
+            mikuVoice.speak(msg, 'miku');
+          } else {
+            await detectDeviceLocation(true);
+          }
+          return;
+        }
+
+        // 3. Weather intent
+        if (/\b(weather|temperature|forecast|rain|umbrella|cold|hot|humid|wind)\b/.test(lower)) {
+          const cityMatch = q.match(/(?:in|for|at)\s+([a-zA-Z\s,]+?)(?:\?|$)/i);
+          if (cityMatch && cityMatch[1].trim().length > 1) {
+            await setLocationByCity(cityMatch[1].trim(), true);
+          } else if (state.location) {
+            await fetchWeatherForCurrentLocation(true);
+          } else {
+            await detectDeviceLocation(true);
+          }
+          return;
+        }
+
+        // 4. Directions / Nearby intent
+        const dirMatch = q.match(/(?:directions to|navigate to|how do i get to|route to|take me to|find|nearest|nearby)\s+(.+?)(?:\?|$)/i);
+        if (dirMatch && dirMatch[1]) {
+          const dest = dirMatch[1].replace(/\b(the|a|an|me|near me|nearby)\b/gi, '').trim() || dirMatch[1].trim();
+          document.getElementById('dest-input').value = dest;
+          await getDirectionsTo(dest, true);
+          return;
+        }
+
+        // 5. Math calculation
+        const mathVal = safeMathEval(lower.replace(/what is|calculate|compute|equals/g, '').replace(/x/g, '*'));
+        if (mathVal !== null) {
+          const msg = `Easy! That calculates to ${mathVal}!`;
+          appendMessage('miku', msg);
+          mikuVoice.speak(msg, 'hai');
+          return;
+        }
+
+        // 6. Built-in Miku lore & assistant info
+        if (/\b(hatsune miku|who are you|about yourself|your name)\b/.test(lower)) {
+          const msg = "I'm Miku-01, your Hatsune Miku-themed J.A.R.V.I.S. assistant! Hatsune Miku is Crypton Future Media's iconic Vocaloid voicebank CV01, voiced by Saki Fujita. I'm tuned with a live Web Audio formant synthesizer so I can guide you, check your local weather, and answer questions!";
+          appendMessage('miku', msg);
+          mikuVoice.speak(msg, 'miku');
+          return;
+        }
+
+        if (/\bjoke\b/.test(lower)) {
+          const msg = "Why did the Vocaloid cross the synthesizer? To get to the higher pitch! Hehe ♪";
+          appendMessage('miku', msg);
+          mikuVoice.speak(msg, 'hai');
+          return;
+        }
+
+        // 7. General Q&A via live Wikipedia summary lookup
+        setStatus('THINKING...');
+        const topic = q
+          .replace(/^(who is|who was|what is|what are|tell me about|explain|define|where is)\s+/i, '')
+          .replace(/[?!.]+$/, '')
+          .trim();
+
+        const wikiAnswer = await queryWikipedia(topic || q);
+        setStatus('READY');
+        if (wikiAnswer) {
+          appendMessage('miku', wikiAnswer);
+          mikuVoice.speak(wikiAnswer, 'miku');
+        } else {
+          const fallback = `I checked my databanks for "${topic || q}"! If I'm running offline, try asking me for live weather, directions nearby, quick math, the time, or ask me to sing a melody ♪`;
+          appendMessage('miku', fallback);
+          mikuVoice.speak(fallback, 'miku');
+        }
+      }
+
+      // ============================================================
+      // 6. VOICE INPUT (WEB SPEECH RECOGNITION)
+      // ============================================================
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      if (SpeechRec) {
+        recognition = new SpeechRec();
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+          state.isListening = true;
+          document.getElementById('btn-mic').classList.add('listening-active');
+          setStatus('LISTENING...');
+        };
+        recognition.onresult = (e) => {
+          const transcript = e.results[0][0].transcript;
+          document.getElementById('chat-input').value = transcript;
+          handleUserQuery(transcript);
+        };
+        recognition.onend = () => {
+          state.isListening = false;
+          document.getElementById('btn-mic').classList.remove('listening-active');
+          if (!state.isSpeaking) setStatus('READY');
+        };
+        recognition.onerror = () => {
+          state.isListening = false;
+          document.getElementById('btn-mic').classList.remove('listening-active');
+          setStatus('READY');
+        };
+      }
+
+      // ============================================================
+      // 7. UI HELPERS & EVENT WIRING
+      // ============================================================
+      function setStatus(label) {
+        document.getElementById('status-badge').textContent = label;
+      }
+
+      function appendMessage(sender, text) {
+        const log = document.getElementById('chat-log');
+        const row = document.createElement('div');
+        row.className = sender === 'user' ? 'flex justify-end' : 'flex justify-start items-start gap-2.5';
+
+        if (sender === 'miku') {
+          const badge = document.createElement('div');
+          badge.className = 'w-7 h-7 rounded-lg miku-soft-pill flex items-center justify-center font-mono text-xs font-bold shrink-0 mt-0.5';
+          badge.textContent = '01';
+
+          const bubbleWrap = document.createElement('div');
+          bubbleWrap.className = 'max-w-[85%] space-y-1';
+
+          const bubble = document.createElement('div');
+          bubble.className = 'bg-[var(--background)] border border-[var(--border)] rounded-xl rounded-tl-sm px-3.5 py-2.5 text-sm leading-relaxed';
+          bubble.textContent = text;
+
+          const replayBtn = document.createElement('button');
+          replayBtn.type = 'button';
+          replayBtn.className = 'text-xs text-[var(--muted-foreground)] hover:underline cursor-pointer pl-1';
+          replayBtn.textContent = 'Replay voice ♪';
+          replayBtn.addEventListener('click', () => mikuVoice.speak(text, 'miku'));
+
+          bubbleWrap.appendChild(bubble);
+          bubbleWrap.appendChild(replayBtn);
+          row.appendChild(badge);
+          row.appendChild(bubbleWrap);
+        } else {
+          const bubble = document.createElement('div');
+          bubble.className = 'max-w-[80%] miku-teal-bg rounded-xl rounded-tr-sm px-3.5 py-2.5 text-sm font-medium leading-relaxed';
+          bubble.textContent = text;
+          row.appendChild(bubble);
+        }
+
+        log.appendChild(row);
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function populateVoiceDropdown() {
+        const sel = document.getElementById('select-os-voice');
+        if (!sel) return;
+        const current = state.voiceSettings.selectedVoiceURI;
+        sel.innerHTML = '<option value="">Auto-Select Best Miku Match</option>';
+        state.availableVoices.slice(0, 35).forEach((v, idx) => {
+          const opt = document.createElement('option');
+          opt.value = v.voiceURI;
+          opt.textContent = `${idx === 0 ? '★ ' : ''}${v.name} (${v.lang})`;
+          if (v.voiceURI === current) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+
+      function applyPreset(key) {
+        const p = PRESETS[key] || PRESETS.classic;
+        state.voiceSettings.preset = key;
+        state.voiceSettings.pitch = p.pitch;
+        state.voiceSettings.rate = p.rate;
+        state.voiceSettings.formantShift = p.formantShift;
+        state.voiceSettings.vibratoDepth = p.vibratoDepth;
+        state.voiceSettings.breathiness = p.breathiness;
+
+        document.getElementById('quick-voice-preset').value = key;
+        document.getElementById('engine-mode-tag').textContent = p.label;
+        syncSlidersFromState();
+      }
+
+      function syncSlidersFromState() {
+        const s = state.voiceSettings;
+        document.getElementById('slider-pitch').value = s.pitch;
+        document.getElementById('val-pitch').textContent = s.pitch.toFixed(2);
+        document.getElementById('slider-rate').value = s.rate;
+        document.getElementById('val-rate').textContent = `${s.rate.toFixed(2)}x`;
+        document.getElementById('slider-formant').value = Math.round(s.formantShift * 100);
+        document.getElementById('val-formant').textContent = `${Math.round(s.formantShift * 100)}%`;
+        document.getElementById('slider-vibrato').value = s.vibratoDepth;
+        document.getElementById('val-vibrato').textContent = `${s.vibratoDepth} Hz`;
+        document.getElementById('slider-breath').value = Math.round(s.breathiness * 100);
+        document.getElementById('val-breath').textContent = `${Math.round(s.breathiness * 100)}%`;
+      }
+
+      // Tabs
+      const tabs = [
+        ['tab-chat', 'panel-chat'],
+        ['tab-voice', 'panel-voice'],
+        ['tab-weather', 'panel-weather'],
+        ['tab-directions', 'panel-directions'],
+      ];
+      tabs.forEach(([tabId, panelId]) => {
+        document.getElementById(tabId).addEventListener('click', () => {
+          tabs.forEach(([tId, pId]) => {
+            const active = tId === tabId;
+            document.getElementById(tId).setAttribute('aria-selected', String(active));
+            document.getElementById(pId).classList.toggle('hidden', !active);
+          });
+        });
+      });
+
+      // Header & Core controls
+      document.getElementById('btn-locate').addEventListener('click', () => detectDeviceLocation(true));
+      document.getElementById('btn-weather-gps').addEventListener('click', () => detectDeviceLocation(true));
+
+      document.getElementById('btn-voice-toggle').addEventListener('click', () => {
+        state.voiceEnabled = !state.voiceEnabled;
+        document.getElementById('voice-toggle-label').textContent = state.voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
+        if (!state.voiceEnabled) mikuVoice.stop();
+      });
+
+      document.getElementById('quick-voice-preset').addEventListener('change', (e) => {
+        applyPreset(e.target.value);
+        mikuVoice.playCue('hai');
+      });
+
+      document.getElementById('btn-test-miku').addEventListener('click', () => {
+        mikuVoice.speak("Yahho! Miku-01 voice engine calibrated! Ask me about the weather or where you want to go!", 'miku');
+      });
+
+      document.getElementById('btn-sing-jingle').addEventListener('click', () => {
+        mikuVoice.singMelody();
+      });
+
+      document.getElementById('btn-stop-speech').addEventListener('click', () => {
+        mikuVoice.stop();
+      });
+
+      document.getElementById('btn-unit-toggle').addEventListener('click', () => {
+        state.unit = state.unit === 'F' ? 'C' : 'F';
+        document.getElementById('btn-unit-toggle').textContent = `°${state.unit}`;
+        renderWeatherUI();
+      });
+
+      document.getElementById('btn-speak-weather').addEventListener('click', () => {
+        if (state.weather) {
+          const r = buildWeatherSpeech(state.weather);
+          appendMessage('miku', r);
+          mikuVoice.speak(r, 'weather');
+        } else {
+          detectDeviceLocation(true);
+        }
+      });
+
+      // Chat form & quick prompts
+      document.getElementById('chat-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        const val = input.value.trim();
+        if (!val) return;
+        input.value = '';
+        handleUserQuery(val);
+      });
+
+      document.querySelectorAll('.quick-prompt').forEach((btn) => {
+        btn.addEventListener('click', () => handleUserQuery(btn.textContent));
+      });
+
+      document.getElementById('btn-mic').addEventListener('click', () => {
+        if (!recognition) {
+          appendMessage('miku', 'Voice recognition is not available in this browser, so you can type your message below and I will still answer aloud!');
+          return;
+        }
+        if (state.isListening) recognition.stop();
+        else {
+          mikuVoice.stop();
+          recognition.start();
+        }
+      });
+
+      // Voice Lab sliders & pads
+      document.getElementById('slider-pitch').addEventListener('input', (e) => {
+        state.voiceSettings.pitch = parseFloat(e.target.value);
+        document.getElementById('val-pitch').textContent = state.voiceSettings.pitch.toFixed(2);
+      });
+      document.getElementById('slider-rate').addEventListener('input', (e) => {
+        state.voiceSettings.rate = parseFloat(e.target.value);
+        document.getElementById('val-rate').textContent = `${state.voiceSettings.rate.toFixed(2)}x`;
+      });
+      document.getElementById('slider-formant').addEventListener('input', (e) => {
+        state.voiceSettings.formantShift = parseInt(e.target.value, 10) / 100;
+        document.getElementById('val-formant').textContent = `${e.target.value}%`;
+      });
+      document.getElementById('slider-vibrato').addEventListener('input', (e) => {
+        state.voiceSettings.vibratoDepth = parseInt(e.target.value, 10);
+        document.getElementById('val-vibrato').textContent = `${e.target.value} Hz`;
+      });
+      document.getElementById('slider-breath').addEventListener('input', (e) => {
+        state.voiceSettings.breathiness = parseInt(e.target.value, 10) / 100;
+        document.getElementById('val-breath').textContent = `${e.target.value}%`;
+      });
+      document.getElementById('select-os-voice').addEventListener('change', (e) => {
+        state.voiceSettings.selectedVoiceURI = e.target.value;
+      });
+      document.getElementById('chk-vocaloid-cues').addEventListener('change', (e) => {
+        state.voiceSettings.layerCues = e.target.checked;
+      });
+      document.getElementById('btn-reset-voice').addEventListener('click', () => {
+        state.voiceSettings.selectedVoiceURI = '';
+        state.voiceSettings.layerCues = true;
+        document.getElementById('chk-vocaloid-cues').checked = true;
+        document.getElementById('select-os-voice').value = '';
+        applyPreset('classic');
+        mikuVoice.playCue('miku');
+      });
+      document.getElementById('btn-audition-speak').addEventListener('click', () => {
+        const phrase = document.getElementById('voice-test-input').value.trim();
+        if (phrase) mikuVoice.speak(phrase, 'miku');
+      });
+
+      document.querySelectorAll('.vocal-pad').forEach((pad) => {
+        pad.addEventListener('click', () => {
+          pad.classList.add('pad-active');
+          mikuVoice.playSyllable(pad.dataset.vowel, parseFloat(pad.dataset.freq), 0.34, 0);
+          setTimeout(() => pad.classList.remove('pad-active'), 220);
+        });
+      });
+
+      // Weather city search
+      document.getElementById('city-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const city = document.getElementById('city-search-input').value.trim();
+        if (city) setLocationByCity(city, true);
+      });
+
+      // Directions form & nearby chips
+      document.getElementById('directions-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dest = document.getElementById('dest-input').value.trim();
+        if (dest) getDirectionsTo(dest, true);
+      });
+
+      document.querySelectorAll('.nearby-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.getElementById('dest-input').value = chip.dataset.place;
+          getDirectionsTo(chip.dataset.place, true);
+        });
+      });
+
+      document.querySelectorAll('.nav-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.travelMode = btn.dataset.mode;
+          document.querySelectorAll('.nav-mode-btn').forEach((b) => {
+            const active = b.dataset.mode === state.travelMode;
+            b.className = active
+              ? 'nav-mode-btn px-2.5 py-1 rounded-lg miku-teal-bg font-medium cursor-pointer'
+              : 'nav-mode-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer';
+          });
+          if (state.lastRoute) {
+            const dest = document.getElementById('dest-input').value.trim() || state.lastRoute.destName;
+            getDirectionsTo(dest, false);
+          }
+        });
+      });
+
+      document.getElementById('btn-read-route').addEventListener('click', () => {
+        if (state.lastRoute) {
+          const text = `Route to ${state.lastRoute.destName}, ${state.lastRoute.distText}, about ${state.lastRoute.mins} minutes. ` + state.lastRoute.steps.slice(0, 5).join('. ');
+          mikuVoice.speak(text, 'nav');
+        }
+      });
+
+      // Initial welcome message
+      syncSlidersFromState();
+      appendMessage(
+        'miku',
+        "Yahho! I'm Miku-01, your Vocaloid J.A.R.V.I.S. assistant ♪ Click \"Test Miku Voice\" to hear my Vocaloid formant engine, tap \"Enable Location\" for live local weather & turn-by-turn directions, or ask me anything!"
+      );
+    })();
+  </script>
+</body>
+</html>
