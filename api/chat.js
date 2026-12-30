@@ -17,7 +17,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: configured,
       provider: 'gemini-proxy',
-      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     });
   }
 
@@ -41,48 +41,64 @@ export default async function handler(req, res) {
     }
 
     const allowedModels = new Set([
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
       'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash',
     ]);
-    const targetModel = allowedModels.has(model)
+    const requestedModel = allowedModels.has(model)
       ? model
-      : (process.env.GEMINI_MODEL || 'gemini-2.5-flash');
+      : (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const candidatesToTry = [
+      requestedModel,
+      ...['gemini-3.5-flash-lite', 'gemini-3.5-flash'].filter((m) => m !== requestedModel),
+    ];
 
-    const upstream = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: systemText ? { parts: [{ text: String(systemText).slice(0, 2000) }] } : undefined,
-        contents: contents.slice(-14),
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 280,
-        },
-      }),
-    });
+    let lastStatus = 500;
+    let lastError = 'Gemini API error';
 
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return res.status(upstream.status).json({
-        error: data?.error?.message || `Gemini API error (${upstream.status})`,
+    for (const targetModel of candidatesToTry) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const upstream = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: systemText ? { parts: [{ text: String(systemText).slice(0, 2000) }] } : undefined,
+          contents: contents.slice(-14),
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 280,
+          },
+        }),
       });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        lastStatus = upstream.status;
+        lastError = data?.error?.message || `Gemini API error (${upstream.status})`;
+        // Retry next fallback model only if this model is unavailable/deprecated
+        if (upstream.status === 404 || /no longer available|not found|not supported/i.test(lastError)) {
+          continue;
+        }
+        return res.status(upstream.status).json({ error: lastError });
+      }
+
+      const text = (data?.candidates?.[0]?.content?.parts || [])
+        .map((p) => p.text || '')
+        .join('')
+        .replace(/\*\*/g, '')
+        .replace(/\*/g, '')
+        .trim();
+
+      if (!text) {
+        return res.status(502).json({ error: 'Empty response from Gemini' });
+      }
+
+      return res.status(200).json({ ok: true, text, model: targetModel });
     }
 
-    const text = (data?.candidates?.[0]?.content?.parts || [])
-      .map((p) => p.text || '')
-      .join('')
-      .replace(/\*\*/g, '')
-      .replace(/\*/g, '')
-      .trim();
-
-    if (!text) {
-      return res.status(502).json({ error: 'Empty response from Gemini' });
-    }
-
-    return res.status(200).json({ ok: true, text, model: targetModel });
+    return res.status(lastStatus).json({ error: lastError });
   } catch (err) {
     return res.status(500).json({ error: err?.message || 'Internal proxy error' });
   }
